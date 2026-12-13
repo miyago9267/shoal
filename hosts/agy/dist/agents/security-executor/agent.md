@@ -4,7 +4,7 @@ description: >
   Security-sensitive implementation after approval: authentication and
   authorization, secrets handling, crypto usage, input validation, hardening,
   dependency remediation. Takes only an approved, stable contract.
-model: pro
+model: inherit
 tools:
     - view_file
     - grep_search

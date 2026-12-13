@@ -56,6 +56,23 @@ class AgyRenderTests(rh.HostRenderCase):
         rules = render.RENDERERS["agy"](ROOT)["rules/shoal-agy.md"].decode("utf-8")
         self.assertNotIn("unavailable, ignore it", rules)
 
+    def test_role_models_use_only_values_agy_accepts(self) -> None:
+        # agy 對 frontmatter 的 model 只認 flash / pro / inherit / flash_lite，其他值會靜默丟掉整個 agent。
+        out = render.RENDERERS["agy"](ROOT)
+        models = {
+            name: re.search(r"(?m)^model: (\S+)$", out[f"agents/{name}/agent.md"].decode("utf-8")).group(1)
+            for name in ("scout", "watcher", "plan-critic", "security-reviewer", "security-executor", "executor", "verifier", "researcher", "applier")
+        }
+        self.assertEqual(models, {
+            "scout": "flash_lite", "watcher": "flash_lite",
+            "plan-critic": "inherit", "security-reviewer": "inherit", "security-executor": "inherit",
+            "executor": "pro", "verifier": "pro", "researcher": "pro", "applier": "flash",
+        })
+
+    def test_full_model_id_is_rejected(self) -> None:
+        self.edit(self.binding, '[roles.scout]\nmodel = "flash_lite"', '[roles.scout]\nmodel = "gemini-4-neon-high"')
+        self.assert_rejected("agy model 只接受")
+
     def test_effort_is_never_rendered(self) -> None:
         for rel, data in render.RENDERERS["agy"](ROOT).items():
             if rel.startswith("agents/"):
@@ -92,7 +109,7 @@ class AgyRenderTests(rh.HostRenderCase):
         binding = render.load_toml(ROOT / "hosts" / "agy" / "binding.toml")
         core = render.load_core(ROOT)
         models = {n: render.resolve_model(n, core, binding) for n in render._bound_roles(core, binding)}
-        self.assertEqual({n for n, m in models.items() if m == "flash"}, {"scout", "applier", "watcher"})
+        self.assertEqual({n for n, m in models.items() if m == "flash"}, {"applier"})
         self.assertEqual(len(models), 9)
 
 

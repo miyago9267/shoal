@@ -139,7 +139,7 @@ class OtherHostsRoleTests(unittest.TestCase):
         base = ["view_file", "grep_search", "find_by_name", "list_dir", "send_message"]
         self.assertEqual(tools("watcher"), [*base, "run_command"])
         self.assertEqual(tools("researcher"), [*base, "read_url_content", "search_web"])
-        self.assertEqual(frontmatter(self.files["agy"][self.PATHS["agy"]["watcher"]])["model"], "flash")
+        self.assertEqual(frontmatter(self.files["agy"][self.PATHS["agy"]["watcher"]])["model"], "flash_lite")
         self.assertEqual(frontmatter(self.files["agy"][self.PATHS["agy"]["researcher"]])["model"], "pro")
 
     def test_opencode_permissions_and_routes(self) -> None:
@@ -160,7 +160,8 @@ class OtherHostsRoleTests(unittest.TestCase):
         self.assertEqual({r: routes[r]["fallback"] for r in NEW_ROLES}, {"watcher": "none", "researcher": "none"})
 
     def test_no_model_is_pinned_so_the_tier_rules_choose(self) -> None:
-        for host in OTHER_HOSTS:
+        # agy 的 watcher 刻意 pin flash_lite（成本優先，見 hosts/agy/binding.toml），不走 tier 規則。
+        for host in (h for h in OTHER_HOSTS if h != "agy"):
             binding = render.load_toml(ROOT / "hosts" / host / "binding.toml")
             for role in NEW_ROLES:
                 with self.subTest(host=host, role=role):
