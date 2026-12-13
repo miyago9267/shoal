@@ -48,7 +48,17 @@ orchestration = "skills/shoal-orchestration/references/orchestration-policy.md"
 extensions = "skills/shoal-orchestration/references/workflow-extensions.md"
 
 # 這個 host 可用的模型與其名稱；resolver 只在這裡選（規則見 core/tiers.toml）。
-# model 欄位只接受 flash / pro / inherit。
+# model 欄位只接受 flash / pro / inherit / flash_lite（agy 1.5.30，2026-12-13 實測）：
+# 寫完整模型 ID（如 gemini-4-neon-high）或錯字，agy 會靜默丟掉整個 agent，不報錯，
+# 所以 render 的 AGY_MODELS 擋掉其他值，改完要跑 `agy agents` 確認 9 個 role 都在。
+#   flash      -> gemini-4-hydrogen-tiered-high
+#   pro        -> gemini-4-hydrogen-tiered-xhigh
+#   flash_lite -> gemini-3.5-flash-lite
+#   inherit    -> 跟著主 session 的模型（預設 gemini-4-neon-high；用
+#                 --model gemini-4-carbon-low 啟動時 subagent 也是 carbon-low）
+# invoke_subagent 的 Model 參數 enum 同為 inherit / flash_lite / flash / pro。
+# 下面的 role pin 直接寫這些值，不經 [models] 的規則選模；flash_lite 與 inherit 不進 [models]，
+# 因為它們不是 catalog 內可比較的固定模型。
 [models]
 "google/gemini-flash" = "flash"
 "google/gemini-pro" = "pro"
@@ -71,20 +81,25 @@ tools = ["view_file", "grep_search", "find_by_name", "list_dir", "send_message",
 tools = ["read_url_content", "search_web"]
 
 [roles.scout]
+model = "flash_lite"
 
 [roles.applier]
 
 [roles.executor]
 
 [roles.plan-critic]
+model = "inherit"
 
 [roles.verifier]
 
 [roles.security-reviewer]
+model = "inherit"
 
 [roles.security-executor]
+model = "inherit"
 
 # watcher、researcher 是 delegation-default 新增的 core role；其他 host 也只接 role，不接派工條款與 guard 規則（spec D17）。
 [roles.watcher]
+model = "flash_lite"
 
 [roles.researcher]

@@ -5,7 +5,7 @@ description: >
   measurements. Runs the assigned command or follows the CI run to a terminal
   state, never edits files, and returns the exact command, exit status, and the
   output lines that decide success or failure.
-model: flash
+model: flash_lite
 tools:
     - view_file
     - grep_search

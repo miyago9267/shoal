@@ -897,7 +897,7 @@ def _versioned_rules(src: Path, rel: str, tag: str) -> bytes:
 
 
 # ---- agy（Gemini / Antigravity）----
-AGY_MODELS = {"flash", "pro", "inherit"}
+AGY_MODELS = {"flash", "pro", "inherit", "flash_lite"}
 AGY_READ_ONLY_FORBIDDEN_TOOLS = {"run_command"}
 
 

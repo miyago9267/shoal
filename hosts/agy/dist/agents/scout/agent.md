@@ -4,7 +4,7 @@ description: >
   Read-only reconnaissance for broad codebase sweeps or focused lookup of files,
   symbols, usages, configuration values, and existing flows. Returns concise
   findings with file:line references.
-model: flash
+model: flash_lite
 tools:
     - view_file
     - grep_search

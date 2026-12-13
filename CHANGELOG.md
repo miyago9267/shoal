@@ -5,6 +5,12 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- agy 的 role 模型調整（agy 1.5.30 實測）：`scout`、`watcher` 改 `flash_lite`
+  （gemini-3.5-flash-lite，只查找或只跑指令，成本優先）；`plan-critic`、`security-reviewer`、
+  `security-executor` 改 `inherit`（跟主 session 的模型，預設 Neon，開 Carbon 時就用 Carbon）；
+  `executor`、`verifier`、`researcher` 維持 `pro`，`applier` 維持 `flash`。`AGY_MODELS` 加入
+  `flash_lite`。agent.md 的 `model:` 寫完整模型 ID 或錯字時 agy 會靜默丟掉整個 agent，
+  所以 render 仍只接受這四個值。
 - guard 的 R1 不再擋 Markdown 與純文字文件（`.md`、`.mdx`、`.markdown`、
   `.txt`、`.rst`，不分大小寫）：一次編輯的路徑全是豁免路徑或文字文件就放行，
   記錄 rule 為 `text`，不算進 edited、不設 pending_change；

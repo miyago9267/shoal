@@ -256,13 +256,13 @@ class CalibrationTests(unittest.TestCase):
             "security-executor": "gpt-6-sol",
         },
         "agy": {
-            "scout": "flash",
+            "scout": "flash_lite",
             "applier": "flash",
             "executor": "pro",
-            "plan-critic": "pro",
+            "plan-critic": "inherit",
             "verifier": "pro",
-            "security-reviewer": "pro",
-            "security-executor": "pro",
+            "security-reviewer": "inherit",
+            "security-executor": "inherit",
         },
         "grok": {
             n: "inherit"

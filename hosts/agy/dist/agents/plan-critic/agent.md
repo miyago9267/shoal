@@ -4,7 +4,7 @@ description: >
   Read-only fresh-context review of one stable Plan envelope or execution slice
   before approval. Returns bare READY or structured REVISE; never executes,
   writes, or fixes.
-model: pro
+model: inherit
 tools:
     - view_file
     - grep_search

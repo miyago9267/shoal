@@ -4,7 +4,7 @@ description: >
   Read-only security analysis before approval: authentication/authorization,
   secrets, crypto, validation, hardening, dependency vulnerabilities, and threat
   review. Gathers evidence for the main-session Plan; never implements fixes.
-model: pro
+model: inherit
 tools:
     - view_file
     - grep_search
