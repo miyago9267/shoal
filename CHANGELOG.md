@@ -5,6 +5,10 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude orchestration policy 加路由表（codex-agy-routing R5）：有明確 done check
+  的有界實作交 `codex`（在 worktree 產 diff，由 Claude role 檢查後套用）；
+  唯讀審查、研究、長檔摘要交 `neon`；整合與需判斷的工作交 `executor`。
+  R6 的 A/B 完成前，codex 與 neon 兩條為試行，預設仍是 Claude role。
 - Claude 多層派工（multi-layer-dispatch Phase 1）：拿掉 role 檔的
   「Never spawn further subagents」，改成派工矩陣，最多三層。
   `executor` 可派 `executor`、`applier`、`scout`、`watcher`、

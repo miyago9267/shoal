@@ -534,7 +534,7 @@
       "path": "plugins/claude/skills/shoal-orchestration/references/orchestration-policy.md",
       "version_file": "hosts/claude/VERSION",
       "max_lines": 297,
-      "max_bytes": 20300,
+      "max_bytes": 21000,
       "max_changed_lines": 32,
       "max_changed_characters": 4000,
       "max_change_ratio": 0.2,
