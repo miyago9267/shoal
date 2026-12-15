@@ -20,7 +20,7 @@
   Each brief states the child's remaining depth, is in Traditional Chinese, and asks for a hand-back ending with a `證據` block.
 - Routing table: bounded implementation with a clear done check -> `codex` (works in a scratch worktree and returns a diff; a Claude role applies it
   after the patch check); read-only review, research and long-file summaries -> `neon`; integration and judgment-heavy work -> Claude `executor`.
-  Until the A/B of three real tasks finishes, the `codex` and `neon` lanes are trials: the default stays a Claude role.
+  The R6 A/B of three real tasks (2026-12-16) found neither lane worse than the Claude role on pass rate, so both lanes are the default for these task shapes. The sample is small: when a lane fails or reports `CODEX_UNAVAILABLE`, `NEON_UNAVAILABLE` or `NEON_FAILED`, fall back to the Claude role.
 
 <!-- addendum: claude-named-role-dispatch at=after:intro-named-roles -->
 Exception: `executor`, `researcher` and `verifier` dispatch only the roles of the dispatch matrix below; every other named role dispatches nothing.
