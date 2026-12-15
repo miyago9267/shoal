@@ -1,4 +1,4 @@
-<!-- shoal-claude v3.14.11-beta -->
+<!-- shoal-claude v3.15.0-beta -->
 <!-- markdownlint-disable-next-line MD041 -->
 ## Orchestration
 

@@ -110,7 +110,7 @@ EXPECTED_POLICY_REPLACES["claude"] = {
         "bootstrap-delegate-default", "bootstrap-effort", "bootstrap-dispatch-brake",
         "bootstrap-kind-label", "bootstrap-load-skill",
     ],
-    "orchestration": ["direct-when-small"],
+    "orchestration": ["direct-when-small", "research-fanout"],
 }
 EXPECTED_POLICY_ADDENDA["claude"] = {
     "bootstrap": [
@@ -118,7 +118,9 @@ EXPECTED_POLICY_ADDENDA["claude"] = {
         "claude-kind-label", "claude-stop-reported-role", "claude-load-skill",
     ],
     "extensions": ["claude-fan-out-workflow"],
-    "orchestration": ["claude-direct-when-small"],
+    "orchestration": [
+        "claude-direct-when-small", "claude-research-fanout", "claude-named-role-dispatch",
+    ],
     "skill": ["claude-size-cap"],
 }
 # 縮短 Claude 常駐 bootstrap（value-ablation）：只留派工條件，其餘條款由 skill 承載；Codex 與其他 host 不動。

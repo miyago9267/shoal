@@ -1,9 +1,9 @@
-<!-- shoal-claude v3.14.11-beta -->
+<!-- shoal-claude v3.15.0-beta -->
 <!-- markdownlint-disable-next-line MD041 -->
 ## Orchestration
 
 Named roles (`scout`, `plan-critic`, `security-reviewer`, `applier`, `executor`, `verifier`, `security-executor`, `watcher`, `researcher`): ignore this
-section, do the assigned task, never spawn subagents.
+section, do the assigned task, dispatch only the roles your own role file allows (most roles dispatch none).
 
 - Main only discusses, plans, integrates and judges. File edits and multi-step
   shell work go to `applier` (small, bounded) or `executor` (multi-file or needs

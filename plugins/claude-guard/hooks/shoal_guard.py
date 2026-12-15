@@ -266,6 +266,11 @@ MESSAGES = {
             "Shoal dispatch guard: subagents are leaf workers and must not dispatch other "
             "agents. Finish the task yourself and report back to the parent."
         ),
+        "MATRIX": (
+            "Shoal dispatch guard: your role may not dispatch this role. executor dispatches executor, applier, "
+            "scout, watcher, verifier, neon, codex; researcher dispatches researcher, scout, neon; verifier "
+            "dispatches scout, watcher. security-* roles are dispatched by the main session only."
+        ),
         "RELAY": (
             "Shoal dispatch guard: this session runs the relayed shoal role `{role}` and must not dispatch "
             "or message other agents. Finish the task yourself and report back in the hand-back."
@@ -363,6 +368,11 @@ MESSAGES = {
             "可考慮用 {tool} 交給 `applier` / `executor`，或執行 : shoal-direct \"<原因>\" 宣告直接做。"
         ),
         "LEAF": "Shoal dispatch guard：subagent 是 leaf worker，不可再派其他 agent。請自己完成並回報給上層。",
+        "MATRIX": (
+            "Shoal dispatch guard：你的 role 不可派這個 role。executor 可派 executor、applier、scout、watcher、"
+            "verifier、neon、codex；researcher 可派 researcher、scout、neon；verifier 可派 scout、watcher；"
+            "security-* 只能由 main 派。"
+        ),
         "RELAY": (
             "Shoal dispatch guard：這個 session 是 relay 過來的 shoal role `{role}`，不可派出或聯繫其他 agent。"
             "請自己完成並在 hand-back 回報。"
@@ -639,6 +649,24 @@ def normalize_role(role: Any) -> Optional[str]:
         if role.startswith(prefix):
             return role[len(prefix):]
     return role
+
+
+# multi-layer-dispatch R1: the roles a Claude subagent may dispatch with the Agent tool, keyed by the caller's role.
+# A caller that is not a key is a leaf (LEAF); `security-*` roles are never a target, so only main dispatches them.
+DISPATCH_MATRIX = {
+    "executor": frozenset({"executor", "applier", "scout", "watcher", "verifier", "neon", "codex"}),
+    "researcher": frozenset({"researcher", "scout", "neon"}),
+    "verifier": frozenset({"scout", "watcher"}),
+}
+
+
+def matrix_rule(host: str, event: Dict[str, Any]) -> Optional[str]:
+    """For a Claude subagent's Agent call: None when the matrix allows it, "MATRIX" when the caller may dispatch but
+    not this role, "LEAF" when the caller is not a dispatcher (Workflow and other hosts stay LEAF)."""
+    allowed = DISPATCH_MATRIX.get(normalize_role(event.get("role")) or "")
+    if host != "claude" or event.get("tool_name") != "Agent" or allowed is None:
+        return "LEAF"
+    return None if normalize_role(event.get("dispatched_role")) in allowed else "MATRIX"
 
 
 def role_access(role: Any) -> Optional[str]:
@@ -1541,7 +1569,7 @@ class _Guard:
             self.note_started_by_tool()  # logs its own record; the call itself is judged below as before
         rule = None
         if tool_kind == "dispatch":
-            rule = "LEAF"
+            rule = matrix_rule(self.host, self.event)
         elif tool_kind == "edit" and role_access(role) == "verify":
             rule = "VERIFY_EDIT"
         if rule is None and subagent_write_enabled(self.host, self.env):

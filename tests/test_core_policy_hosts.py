@@ -18,7 +18,7 @@ from test_core_policy import rewrite_policy_sections
 HOSTS = ("codex", "grok", "agy", "opencode")
 BOOTSTRAP_PATH = {"codex": "agents-md.orchestration.md", "grok": "rules/shoal-policy.md",
                   "agy": "rules/shoal-policy.md", "opencode": "policy/bootstrap.md"}
-BOOTSTRAP_TEXT = "never spawn subagents"
+BOOTSTRAP_TEXT = "do the assigned task, "
 
 
 class HostPolicyCase(unittest.TestCase):

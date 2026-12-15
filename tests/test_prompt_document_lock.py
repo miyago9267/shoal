@@ -301,8 +301,11 @@ class ClaudeSurfaceLockTests(unittest.TestCase):
         with self._git_repo_with_current_lock() as root:
             executor = root / "plugins/claude/agents/executor.md"
             lines = executor.read_text(encoding="utf-8").splitlines()
-            # Five edited front-matter lines are 10 changed lines against a budget of 8.
+            # Five front-matter lines and three body paragraphs are 16 changed lines against a budget of 14.
             lines[1:6] = [f"edited-{index}: value" for index in range(5)]
+            for prefix in ("Work like a senior", "The guard enforces", "Run commands in the foreground"):
+                index = next(i for i, line in enumerate(lines) if line.startswith(prefix))
+                lines[index] = "edited paragraph"
             executor.write_text("\n".join(lines) + "\n", encoding="utf-8")
             self._bump(root, "hosts/claude/VERSION")
 

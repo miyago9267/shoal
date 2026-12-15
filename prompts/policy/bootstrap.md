@@ -1,6 +1,6 @@
 <!-- clause: bootstrap-named-roles kind=invariant required -->
 Named roles ({{named_roles}}): ignore this
-section, do the assigned task, never spawn subagents.
+section, do the assigned task, {{spawn_rule}}.
 
 <!-- clause: bootstrap-ownership kind=invariant sep=newline -->
 - Main session owns framing, Plan, approval, integration, and final judgment.

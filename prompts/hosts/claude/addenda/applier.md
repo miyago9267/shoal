@@ -12,3 +12,9 @@ A fully specified mechanical change is not tool-heavy work, however many files i
 
 <!-- addendum: write-tools at=after:follow-conventions sep=space -->
 Create and edit files with Write/Edit, not shell redirects; one Edit per file for all its hunks, or Write the whole file.
+
+<!-- addendum: dispatch-matrix at=replace:no-spawn -->
+Dispatch matrix: this role dispatches no other role; the dispatch guard denies any Agent call from it. Finish the task yourself and report back.
+
+<!-- addendum: evidence-block at=end -->
+Include a block headed `證據` in the hand-back, before any closing `status:` lines. For each factual claim give its source (`path:line`, the command you ran, or a URL); mark anything without a source as `推論` or `未查證`.

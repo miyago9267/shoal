@@ -27,6 +27,7 @@ omit = [
 dispatch_tool = "invoke_subagent"
 question_tool = "ask_question"
 named_roles = "`scout`, `plan-critic`, `security-reviewer`, `applier`, `executor`, `verifier`, `security-executor`, `watcher`, `researcher`"
+spawn_rule = "never spawn subagents"
 shell_tool = "run_command"
 write_tools = "write_to_file/replace_file_content/multi_replace_file_content"
 read_tools = "view_file/grep_search/find_by_name/list_dir"

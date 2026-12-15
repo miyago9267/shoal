@@ -24,7 +24,7 @@ HOSTS = ("claude", "codex", "agy", "grok", "opencode")
 # 新增 replace 必須同時改這裡（R5）；host 沒有 addenda 就是空。
 EXPECTED_REPLACES: dict[str, dict[str, list[str]]] = {
     # Claude 的 applier 把 no-detach 與 run_in_background 併成一句精簡版。
-    "claude": {"applier": ["no-detach"], "executor": ["work-budget"]},
+    "claude": {"applier": ["no-detach", "no-spawn"], "executor": ["work-budget", "identity", "no-spawn"], "plan-critic": ["no-spawn"], "researcher": ["identity", "no-delegate"], "scout": ["no-delegate"], "security-executor": ["no-spawn"], "security-reviewer": ["no-delegate"], "verifier": ["identity", "no-spawn"], "watcher": ["no-delegate"]},
     "codex": {"applier": ["route-judgment"]},
     "agy": {
         role: ["foreground-timeout"]
@@ -96,36 +96,15 @@ EXPECTED_ADDENDA: dict[str, dict[str, list[str]]] = {
         "security-executor": ["reasoning-effort"],
     },
     "claude": {
-        "scout": ["final-message-channel"],
-        "applier": ["tools-disabled", "timeout-param", "background-note", "mechanical-not-tool-heavy", "write-tools"],
-        "executor": ["tools-disabled", "timeout-param", "background-note", "guard-budget"],
-        "plan-critic": [
-            "tool-allowlist",
-            "brief-unit-kinds",
-            "read-needed-evidence",
-            "revise-shape",
-            "orchestrator-owns-writes",
-        ],
-        "verifier": [
-            "tools-disabled",
-            "default-contract",
-            "blocked-primary-flow",
-            "timeout-param",
-            "background-note",
-            "do-not-start",
-            "checkpoint-details",
-        ],
-        "security-reviewer": ["tool-allowlist", "follow-codebase-evidence"],
-        "security-executor": [
-            "tools-disabled",
-            "separate-routing",
-            "contract-contents",
-            "timeout-param",
-            "background-note",
-            "do-not-start",
-        ],
-        "watcher": ["tools-disabled", "long-command-background-claude", "final-message-channel"],
-        "researcher": ["final-message-channel"],
+        "applier": ["tools-disabled", "timeout-param", "background-note", "mechanical-not-tool-heavy", "write-tools", "dispatch-matrix", "evidence-block"],
+        "executor": ["timeout-param", "background-note", "guard-budget", "identity-dispatcher", "dispatch-matrix", "evidence-block"],
+        "plan-critic": ["tool-allowlist", "brief-unit-kinds", "read-needed-evidence", "revise-shape", "orchestrator-owns-writes", "dispatch-matrix", "evidence-block"],
+        "researcher": ["final-message-channel", "identity-dispatcher", "dispatch-matrix", "evidence-block"],
+        "scout": ["final-message-channel", "dispatch-matrix", "evidence-block"],
+        "security-executor": ["tools-disabled", "separate-routing", "contract-contents", "timeout-param", "background-note", "do-not-start", "dispatch-matrix", "evidence-block"],
+        "security-reviewer": ["tool-allowlist", "follow-codebase-evidence", "dispatch-matrix", "evidence-block"],
+        "verifier": ["default-contract", "blocked-primary-flow", "timeout-param", "background-note", "do-not-start", "checkpoint-details", "identity-dispatcher", "dispatch-matrix", "evidence-block"],
+        "watcher": ["tools-disabled", "long-command-background-claude", "final-message-channel", "dispatch-matrix", "evidence-block"]
     },
     "opencode": {
         "scout": ["assigned-paths", "parent-session-owns", "parent-session-wording"],
