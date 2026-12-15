@@ -256,6 +256,19 @@ export function normalizeRole(role: string | null | undefined): string | null {
   return role;
 }
 
+// multi-layer-dispatch R1: the roles a Claude subagent may dispatch with the Agent tool, keyed by the caller's role.
+const DISPATCH_MATRIX: Record<string, ReadonlySet<string>> = {
+  executor: new Set(["executor", "applier", "scout", "watcher", "verifier", "neon", "codex"]),
+  researcher: new Set(["researcher", "scout", "neon"]),
+  verifier: new Set(["scout", "watcher"]),
+};
+
+function matrixRule(host: string, event: { role?: string | null; tool_name: string | null; dispatched_role?: string | null }): string | null {
+  const allowed = DISPATCH_MATRIX[normalizeRole(event.role) ?? ""];
+  if (host !== "claude" || event.tool_name !== "Agent" || allowed === undefined) return "LEAF";
+  return allowed.has(normalizeRole(event.dispatched_role) ?? "") ? null : "MATRIX";
+}
+
 function roleAccess(role: string | null | undefined): string | null {
   const name = normalizeRole(role);
   return name !== null && Object.hasOwn(ROLE_ACCESS, name) ? ROLE_ACCESS[name] : null;
@@ -292,6 +305,10 @@ const MESSAGES: Record<string, Record<string, string>> = {
     LEAF:
       "Shoal dispatch guard: subagents are leaf workers and must not dispatch other " +
       "agents. Finish the task yourself and report back to the parent.",
+    MATRIX:
+      "Shoal dispatch guard: your role may not dispatch this role. executor dispatches executor, applier, " +
+      "scout, watcher, verifier, neon, codex; researcher dispatches researcher, scout, neon; verifier " +
+      "dispatches scout, watcher. security-* roles are dispatched by the main session only.",
     VERIFY_EDIT:
       "Shoal dispatch guard: verify-level roles must not edit files with editing tools. " +
       "Report findings to the parent instead.",
@@ -350,6 +367,10 @@ const MESSAGES: Record<string, Record<string, string>> = {
       "若這是穩定的同形重複，或契約穩定、範圍有界的判斷工作，可考慮用 {tool} 交給 " +
       "`applier` / `executor`；否則直接做下去也可以。",
     LEAF: "Shoal dispatch guard：subagent 是 leaf worker，不可再派其他 agent。請自己完成並回報給上層。",
+    MATRIX:
+      "Shoal dispatch guard：你的 role 不可派這個 role。executor 可派 executor、applier、scout、watcher、" +
+      "verifier、neon、codex；researcher 可派 researcher、scout、neon；verifier 可派 scout、watcher；" +
+      "security-* 只能由 main 派。",
     VERIFY_EDIT: "Shoal dispatch guard：verify 等級的 role 不可用編輯工具改檔，請把發現回報給上層。",
     R1:
       "Shoal dispatch guard：本輪已被分類為實作工作，且尚未派出 write role。" +
@@ -1033,7 +1054,7 @@ class Guard {
       this.noteStartedByTool(); // logs its own record; the call itself is judged below as before
     }
     let rule: string | null = null;
-    if (toolKind === "dispatch") rule = "LEAF";
+    if (toolKind === "dispatch") rule = matrixRule(this.host, this.event);
     else if (toolKind === "edit" && roleAccess(role) === "verify") rule = "VERIFY_EDIT";
     if (rule === null && subagentWriteEnabled(this.host, this.env)) rule = this.subagentWriteRule(role, toolKind);
     if (rule === null) {
