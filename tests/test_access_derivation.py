@@ -270,9 +270,11 @@ class ShippedBindingTests(unittest.TestCase):
             {"tools": ["Read", "Bash", "Grep", "Glob", "WebSearch", "WebFetch", "Agent"]},
         )
         self.assertEqual(perms["watcher"], {"tools": perms["verifier"]["tools"][:-1]})
-        # 不變量：write / verify 不含 Agent、Workflow；verify 不含任何寫入工具
+        # 不變量：只有 dispatch capability 的 role 含 Agent，任何 role 都不含 Workflow；verify 不含任何寫入工具
+        dispatchers = {"executor", "researcher", "verifier"}
         for name, perm in perms.items():
-            self.assertFalse({"Agent", "Workflow"} & set(perm.get("tools", [])), name)
+            self.assertFalse({"Workflow"} & set(perm.get("tools", [])), name)
+            self.assertEqual("Agent" in perm.get("tools", []), name in dispatchers, name)
         for name in ("verifier", "watcher"):
             self.assertFalse(
                 {"Write", "Edit", "MultiEdit", "NotebookEdit"} & set(perms[name]["tools"]), name
