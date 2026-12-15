@@ -11,6 +11,9 @@ description = "向使用者提出結構化問題的工具名稱。"
 [placeholders.named_roles]
 description = "named role 的清單（逐項加反引號、以逗號分隔），含該 host 專屬的 role。"
 
+[placeholders.spawn_rule]
+description = "named role 的派工規則（接在「do the assigned task,」之後）；多數 host 是 never spawn subagents，Claude 依 role 檔的派工矩陣。"
+
 [placeholders.shell_tool]
 description = "執行 shell 指令的工具名稱。"
 

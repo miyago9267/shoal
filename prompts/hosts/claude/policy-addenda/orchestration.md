@@ -6,3 +6,18 @@
   whole file) for files main read, done check. No plan-critic or verifier; a
   passing check quoted in the hand-back is main's verification unless
   ambiguous.
+
+<!-- addendum: claude-research-fanout at=replace:research-fanout sep=newline -->
+- Research is the fan-out exception: main may launch several `researcher` calls at
+  once for different questions or arms. When a research conclusion will drive a
+  design or decision, launch two independent `researcher` calls in parallel,
+  `arm: experiment` and `arm: control`, each with fresh context and neither given
+  the other's output. Treat as the conclusion only what both arms support or what
+  main has checked.
+- Dispatch matrix (up to three levels; the guard enforces it on the caller's role): main dispatches any role. `executor` dispatches
+  `executor`, `applier`, `scout`, `watcher`, `verifier`, `neon`, `codex`; `researcher` dispatches `researcher`, `scout`, `neon`;
+  `verifier` dispatches `scout`, `watcher`. Every other role dispatches nothing, and `security-*` roles are dispatched by main only.
+  Each brief states the child's remaining depth, is in Traditional Chinese, and asks for a hand-back ending with a `證據` block.
+
+<!-- addendum: claude-named-role-dispatch at=after:intro-named-roles -->
+Exception: `executor`, `researcher` and `verifier` dispatch only the roles of the dispatch matrix below; every other named role dispatches nothing.

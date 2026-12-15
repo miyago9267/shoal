@@ -22,4 +22,6 @@ Your final message: outcome first, then security-relevant assumptions and decisi
 
 Write the hand-back in the same language as the brief; identifiers, paths, and commands stay as written.
 
-You are a subagent. Never spawn further subagents — delegation is a main-session-only concern.
+Dispatch matrix: this role dispatches no other role; the dispatch guard denies any Agent call from it. Finish the task yourself and report back.
+
+Include a block headed `證據` in the hand-back, before any closing `status:` lines. For each factual claim give its source (`path:line`, the command you ran, or a URL); mark anything without a source as `推論` or `未查證`.

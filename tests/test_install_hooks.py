@@ -457,7 +457,7 @@ class ClaudeTests(Case):
             "tool_name": "Agent",
             "tool_input": {"subagent_type": "scout"},
             "agent_id": "a-1",
-            "agent_type": "executor",
+            "agent_type": "scout",
         }  # a subagent dispatching: leaf violation
         env = {**os.environ, **self.env, "SHOAL_GUARD": "enforce"}
         done = subprocess.run(

@@ -22,6 +22,7 @@ omit = [
 dispatch_tool = "Agent"
 question_tool = "AskUserQuestion"
 named_roles = "`scout`, `plan-critic`, `security-reviewer`, `applier`, `executor`, `verifier`, `security-executor`, `watcher`, `researcher`"
+spawn_rule = "dispatch only the roles your own role file allows (most roles dispatch none)"
 shell_tool = "Bash"
 write_tools = "Write/Edit/NotebookEdit"
 read_tools = "Read/Glob/Grep/Bash"
@@ -54,7 +55,7 @@ extensions = "skills/shoal-orchestration/references/workflow-extensions.md"
 
 # 存取等級 -> 工具限制（role 的 access 在 core/roles.toml；host 專屬 role 在自己的 [extra_roles] 宣告 access）。
 # 三個等級都用 tools allowlist：denylist 會讓 subagent 繼承所有 MCP 工具（首輪 context 約 43k，allowlist 約 14k）。
-# write 的 allowlist 不含 Agent / Workflow；verify 另外不含 Write / Edit / MultiEdit / NotebookEdit。
+# write 的 allowlist 預設不含 Agent / Workflow（executor、verifier、researcher 由 dispatch capability 加上 Agent）；verify 另外不含 Write / Edit / MultiEdit / NotebookEdit。
 # role 要例外時才在 [roles.<name>] 寫 tools / disallowedTools 覆寫；覆寫不能讓 read-only role 取得寫入工具。
 [access.read-only]
 tools = ["Read", "Glob", "Grep"]
@@ -69,6 +70,10 @@ tools = ["Read", "Bash", "Grep", "Glob", "WebSearch", "WebFetch"]
 # write / verify 的 allowlist 已含 web 工具，附加時略過重複，輸出不變。
 [capabilities.web]
 tools = ["WebSearch", "WebFetch"]
+
+# multi-layer-dispatch R1：可派工 role 的 allowlist 加 Agent；可派哪些 role 由 guard 的矩陣決定。
+[capabilities.dispatch]
+tools = ["Agent"]
 
 [roles.scout]
 effort = "low"

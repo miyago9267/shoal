@@ -604,12 +604,34 @@ class ClaudeAdapterTests(CliCase):
         self.assertIn("edited 3 files", self.run_guard("claude", claude_tool("Edit", {"file_path": "c"}, cwd=self.work)))
 
     def test_subagent_leaf_and_verify_edit(self) -> None:
-        out = self.run_guard("claude", claude_tool("Agent", {"subagent_type": "scout"}, agent_id="a1", agent_type="executor"))
+        out = self.run_guard("claude", claude_tool("Agent", {"subagent_type": "scout"}, agent_id="a1", agent_type="applier"))
         self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
         out = self.run_guard("claude", claude_tool("MultiEdit", {"file_path": self.path("a")}, agent_id="a1", agent_type="verifier"))
         self.assertIn("deny", out)
         self.assertEqual(self.run_guard("claude", claude_tool("Edit", {"file_path": self.path("a")}, agent_id="a1", agent_type="executor")), "")
         self.assertEqual([r["rule"] for r in self.log_records()], ["LEAF", "VERIFY_EDIT"])
+
+    def test_dispatch_matrix_by_caller_role(self) -> None:
+        """multi-layer-dispatch R1: the caller's agent_type decides which subagent_type an Agent call may name."""
+        cases = [
+            ("shoal:executor", "shoal:executor", True), ("executor", "applier", True), ("executor", "neon", True),
+            ("executor", "plan-critic", False), ("executor", "security-executor", False),
+            ("verifier", "executor", False), ("verifier", "watcher", True), ("verifier", "scout", True),
+            ("researcher", "researcher", True), ("researcher", "executor", False),
+            ("scout", "scout", False), ("applier", "executor", False), ("plan-critic", "scout", False),
+            ("security-reviewer", "scout", False), ("watcher", "scout", False), ("neon", "scout", False),
+        ]
+        for caller, target, allowed in cases:
+            with self.subTest(caller=caller, target=target):
+                out = self.run_guard("claude", claude_tool("Agent", {"subagent_type": target}, agent_id="a1", agent_type=caller))
+                if allowed:
+                    self.assertEqual(out, "")
+                else:
+                    self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+        out = self.run_guard("claude", claude_tool("Agent", {"subagent_type": "scout"}, agent_id="a1", agent_type="executor"))
+        self.assertEqual(out, "")
+        out = self.run_guard("claude", claude_tool("Workflow", {"script": "x"}, agent_id="a1", agent_type="executor"))
+        self.assertIn("deny", out)
 
     def test_missing_ids_record_skip_reason(self) -> None:
         payload = claude_tool("Edit", {"file_path": "a"}, cwd=self.work)

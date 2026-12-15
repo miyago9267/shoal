@@ -49,7 +49,7 @@ class NewRoleRenderTests(unittest.TestCase):
     def test_researcher_is_opus_high_read_only_with_web(self) -> None:
         front = frontmatter(self.files["agents/researcher.md"])
         self.assertEqual((front["model"], front["effort"]), ("opus", "high"))
-        self.assertEqual(front["tools"], "Read, Glob, Grep, WebSearch, WebFetch")
+        self.assertEqual(front["tools"], "Read, Glob, Grep, WebSearch, WebFetch, Agent")
 
     def test_new_roles_are_core_roles_with_the_specified_access(self) -> None:
         roles = render.load_core(ROOT)["roles"]
@@ -58,7 +58,7 @@ class NewRoleRenderTests(unittest.TestCase):
         )
         self.assertEqual(
             roles["researcher"],
-            {"access": "read-only", "tier": "strong", "security": False, "capabilities": ["web"]},
+            {"access": "read-only", "tier": "strong", "security": False, "capabilities": ["web", "dispatch"]},
         )
 
     def test_claude_named_roles_include_the_new_roles(self) -> None:

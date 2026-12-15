@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 ACCESS = {"read-only", "write", "verify"}
 # core 的 host 中立能力詞彙；各 host 在 binding 的 [capabilities.<name>] 宣告對應（可以是空表）。
-CAPABILITIES = {"web"}
+CAPABILITIES = {"web", "dispatch"}
 # 各 host 的權限欄位：[access.*]、[capabilities.*] 與 role 層級覆寫只能用這些 key。
 PERMISSION_KEYS = {
     "claude": ("tools", "disallowedTools"),
@@ -225,6 +225,8 @@ def derive_permission(host: str, name: str, access: str, capabilities: list[str]
     tables = [f"access.{access}"]
     for cap in capabilities:
         ctable = binding.get("capabilities", {}).get(cap)
+        if ctable is None and cap == "dispatch":
+            continue  # 派工能力只有宣告它的 host 生效（目前 Claude），其他 host 不必宣告
         if ctable is None:
             raise RenderError(f"{name}: capability \"{cap}\"，但 binding 沒有 [capabilities.{cap}]")
         tables.append(f"capabilities.{cap}")

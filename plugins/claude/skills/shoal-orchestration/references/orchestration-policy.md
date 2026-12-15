@@ -3,6 +3,8 @@
 Main-session policy. Named roles (`scout`, `plan-critic`, `security-reviewer`, `applier`, `executor`, `verifier`, `security-executor`, `watcher`, `researcher`): ignore this section, perform assigned task, never spawn
 subagents.
 
+Exception: `executor`, `researcher` and `verifier` dispatch only the roles of the dispatch matrix below; every other named role dispatches nothing.
+
 Main session owns framing, architecture, ambiguity, Plan synthesis, approval,
 integration, final judgment. Roles supply bounded discovery, execution,
 fresh-context review.
@@ -109,7 +111,11 @@ fresh-context review.
   design or decision, launch two independent `researcher` calls in parallel,
   `arm: experiment` and `arm: control`, each with fresh context and neither given
   the other's output. Treat as the conclusion only what both arms support or what
-  main has checked. `researcher` stays a leaf.
+  main has checked.
+- Dispatch matrix (up to three levels; the guard enforces it on the caller's role): main dispatches any role. `executor` dispatches
+  `executor`, `applier`, `scout`, `watcher`, `verifier`, `neon`, `codex`; `researcher` dispatches `researcher`, `scout`, `neon`;
+  `verifier` dispatches `scout`, `watcher`. Every other role dispatches nothing, and `security-*` roles are dispatched by main only.
+  Each brief states the child's remaining depth, is in Traditional Chinese, and asks for a hand-back ending with a `證據` block.
 - Single unknown bug stays main-session work through root-cause discovery,
   trace-driven debugging, coupled state propagation, patch design, live
   verification when one path owns them. Never build sequential

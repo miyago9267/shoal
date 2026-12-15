@@ -35,6 +35,7 @@ omit = [
 dispatch_tool = "spawn_agent"
 question_tool = "request_user_input"
 named_roles = "`scout`, `plan-critic`, `security-reviewer`, `applier`, `executor`, `verifier`, `security-executor`, `watcher`, `researcher`, `sol-executor`"
+spawn_rule = "never spawn subagents"
 shell_tool = "Bash"
 write_tools = "apply_patch"
 # 無證據：Codex 的讀檔工具名在 repo 內找不到；唯一使用它的 discovery-scope-exclusive 已省略。

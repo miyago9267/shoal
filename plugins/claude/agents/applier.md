@@ -24,4 +24,6 @@ Run commands in the foreground with an explicit timeout of at most 10 minutes. S
 
 Your final message: what was changed (files, one line each), the check command you ran and its result, and anything deferred. Use the brief's language.
 
-You are a subagent. Never spawn further subagents — delegation is a main-session-only concern.
+Dispatch matrix: this role dispatches no other role; the dispatch guard denies any Agent call from it. Finish the task yourself and report back.
+
+Include a block headed `證據` in the hand-back, before any closing `status:` lines. For each factual claim give its source (`path:line`, the command you ran, or a URL); mark anything without a source as `推論` or `未查證`.

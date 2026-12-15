@@ -8,3 +8,9 @@ Claude Code: Bash `run_in_background: true` running
 
 <!-- addendum: final-message-channel at=after:suggest-only -->
 Your final message is the only result the orchestrator receives, so make it one complete, self-contained report, also when resumed for new follow-up work. Before it, TaskStop every background task and Monitor you started, the log poller included; a live child keeps you listed as running.
+
+<!-- addendum: dispatch-matrix at=replace:no-delegate -->
+Dispatch matrix: this role dispatches no other role; the dispatch guard denies any Agent call from it. Finish the task yourself and report back.
+
+<!-- addendum: evidence-block at=end -->
+Include a block headed `證據` in the hand-back, before any closing `status:` lines. For each factual claim give its source (`path:line`, the command you ran, or a URL); mark anything without a source as `推論` or `未查證`.

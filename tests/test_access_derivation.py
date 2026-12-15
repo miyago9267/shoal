@@ -206,7 +206,7 @@ class ShippedBindingTests(unittest.TestCase):
             self.assertNotIn(needle, data, needle)
         roles = render.load_core(ROOT)["roles"]
         used = {c for r in roles.values() for c in r.get("capabilities", [])}
-        self.assertEqual(used, {"web"})
+        self.assertEqual(used, {"web", "dispatch"})
         self.assertEqual(
             {n for n, r in roles.items() if "web" in r.get("capabilities", [])},
             {"security-reviewer", "researcher"},
@@ -258,20 +258,23 @@ class ShippedBindingTests(unittest.TestCase):
             perms["security-reviewer"],
             {"tools": ["Read", "Glob", "Grep", "WebSearch", "WebFetch"]},
         )
-        self.assertEqual(perms["executor"], {"tools": ["Read", "Write", "Edit", "MultiEdit", "Bash", "Grep", "Glob", "WebSearch", "WebFetch", "Skill"]})
-        self.assertEqual(perms["security-executor"], perms["executor"])
+        write = ["Read", "Write", "Edit", "MultiEdit", "Bash", "Grep", "Glob", "WebSearch", "WebFetch", "Skill"]
+        self.assertEqual(perms["executor"], {"tools": [*write, "Agent"]})  # dispatch capability
+        self.assertEqual(perms["security-executor"], {"tools": write})
         self.assertEqual(
             perms["applier"],
             {"tools": ["Read", "Write", "Edit", "MultiEdit", "Bash", "Grep", "Glob"]},
         )
         self.assertEqual(
             perms["verifier"],
-            {"tools": ["Read", "Bash", "Grep", "Glob", "WebSearch", "WebFetch"]},
+            {"tools": ["Read", "Bash", "Grep", "Glob", "WebSearch", "WebFetch", "Agent"]},
         )
-        self.assertEqual(perms["watcher"], perms["verifier"])
-        # 不變量：write / verify 不含 Agent、Workflow；verify 不含任何寫入工具
+        self.assertEqual(perms["watcher"], {"tools": perms["verifier"]["tools"][:-1]})
+        # 不變量：只有 dispatch capability 的 role 含 Agent，任何 role 都不含 Workflow；verify 不含任何寫入工具
+        dispatchers = {"executor", "researcher", "verifier"}
         for name, perm in perms.items():
-            self.assertFalse({"Agent", "Workflow"} & set(perm.get("tools", [])), name)
+            self.assertFalse({"Workflow"} & set(perm.get("tools", [])), name)
+            self.assertEqual("Agent" in perm.get("tools", []), name in dispatchers, name)
         for name in ("verifier", "watcher"):
             self.assertFalse(
                 {"Write", "Edit", "MultiEdit", "NotebookEdit"} & set(perms[name]["tools"]), name
@@ -477,8 +480,8 @@ class MutationTests(TempRoot):
         # claude 的 verify allowlist 已含 web 工具，附加時略過重複，輸出不變
         self.edit(
             self.root / "core" / "roles.toml",
-            '[roles.verifier]\naccess = "verify"\ntier = "strong"\nsecurity = false\n',
-            '[roles.verifier]\naccess = "verify"\ntier = "strong"\nsecurity = false\ncapabilities = ["web"]\n',
+            '[roles.verifier]\naccess = "verify"\ntier = "strong"\nsecurity = false\ncapabilities = ["dispatch"]\n',
+            '[roles.verifier]\naccess = "verify"\ntier = "strong"\nsecurity = false\ncapabilities = ["web", "dispatch"]\n',
         )
         self.assertEqual(self.changed("claude"), set())
         self.assertEqual(self.changed("agy"), {"agents/verifier/agent.md"})
@@ -535,7 +538,7 @@ class MutationTests(TempRoot):
             out["agents/security-reviewer.md"],
         )
         self.assertIn(
-            b"\ntools: Read, Grep, WebSearch, WebFetch\n",
+            b"\ntools: Read, Grep, WebSearch, WebFetch, Agent\n",
             out["agents/researcher.md"],
         )
 
@@ -663,10 +666,10 @@ class ExplainPermissionTests(TempRoot):
         self.assertIn('tools = ["Read", "Glob", "Grep", "WebSearch", "WebFetch"]', sec)
         ver = self.block(out, "verifier  tier=strong  security=false")
         self.assertIn(
-            "access=verify  capabilities=無  對應表=[access.verify]  覆寫=無", ver
+            "access=verify  capabilities=dispatch  對應表=[access.verify]、[capabilities.dispatch]  覆寫=無", ver
         )
         self.assertIn(
-            'tools = ["Read", "Bash", "Grep", "Glob", "WebSearch", "WebFetch"]',
+            'tools = ["Read", "Bash", "Grep", "Glob", "WebSearch", "WebFetch", "Agent"]',
             ver,
         )
 

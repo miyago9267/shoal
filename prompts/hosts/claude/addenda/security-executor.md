@@ -15,3 +15,9 @@ In Claude Code this includes the Bash `run_in_background` option: a detached com
 
 <!-- addendum: do-not-start at=before:handoff-long-command sep=space -->
 Do not start a command that cannot finish within 10 minutes.
+
+<!-- addendum: dispatch-matrix at=replace:no-spawn -->
+Dispatch matrix: this role dispatches no other role; the dispatch guard denies any Agent call from it. Finish the task yourself and report back.
+
+<!-- addendum: evidence-block at=end -->
+Include a block headed `證據` in the hand-back, before any closing `status:` lines. For each factual claim give its source (`path:line`, the command you ran, or a URL); mark anything without a source as `推論` or `未查證`.

@@ -5,6 +5,22 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 多層派工（multi-layer-dispatch Phase 1）：拿掉 role 檔的
+  「Never spawn further subagents」，改成派工矩陣，最多三層。
+  `executor` 可派 `executor`、`applier`、`scout`、`watcher`、
+  `verifier`、`neon`、`codex`；`researcher` 可派 `researcher`、
+  `scout`、`neon`；`verifier` 可派 `scout`、`watcher`。
+  其他 role 不得派工，`security-*` 只能由 main 派。
+  三個可派工 role 的 tools 加 `Agent`；brief 要寫剩餘深度，用完不再派。
+- guard 新增 `MATRIX` 規則：Claude subagent 的 Agent 呼叫依呼叫者的 agent_type
+  與 `subagent_type` 檢查矩陣；不在矩陣的 caller 仍是 `LEAF`，Workflow 一律擋。
+  codex、agy、grok、opencode 維持 leaf。
+- 九個 Claude role 的回報結尾加「證據」區塊（每項說法附 path:line、指令或 URL，
+  查不到標「推論」或「未查證」），對應 dotfile 的 stop-gate。
+- bootstrap 的 named role 句改用 `spawn_rule` placeholder（codex、agy
+  維持 never spawn）；Claude 的 orchestration 補一條矩陣例外。
+  `hosts/claude/VERSION` 升為 3.15.0-beta。
+  prompt lock 的 claude surface 更新必要片段與大小上限（lock-renewal）。
 - agy 的 role 模型調整（agy 1.5.30 實測）：`scout`、`watcher` 改 `flash_lite`
   （gemini-3.5-flash-lite，只查找或只跑指令，成本優先）；`plan-critic`、`security-reviewer`、
   `security-executor` 改 `inherit`（跟主 session 的模型，預設 Neon，開 Carbon 時就用 Carbon）；
