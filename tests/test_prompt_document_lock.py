@@ -739,17 +739,18 @@ class MigrationMarkerTests(unittest.TestCase):
     def test_real_lock_markers_are_only_the_recorded_renewals(self) -> None:
         # 一次性的 marker 只允許已記錄的 renewal：Claude 側的 delegation-default（3.0.2 只有
         # claude-watcher-agent），以及 Codex bootstrap-policy 的 shared-rules-codex-core 切換，
-        # fan_out 的 fan-out-route-3-13-0（3.13.0）標在 Codex 的 orchestration-template、packaged-orchestration-policy 與 Claude 的 claude-orchestration-policy，
+        # fan-out-route-3-13-0（3.13.0）標在 Claude 的 claude-orchestration-policy，codex-models-6x（3.13.6）標在 Codex 的 orchestration-template 與 packaged-orchestration-policy，
         # 以及 mechanical-executor-agent 的 fast-applier-3-9-0（3.9.0）、claude-applier-agent 的 lean-fast-lane-3-12-0（3.12.0）。之後的 renewal 要換 id。
         delegation = "docs/specs/delegation-default/RENAME.md"
+        fan_out = "docs/specs/prompt-document-lock/equivalence/fan-out-route.md"
         codex_core = "docs/specs/core-policy/equivalence/codex.md"
         applier = "docs/specs/prompt-document-lock/equivalence/applier-fast-executor.md"
         lean = "docs/specs/prompt-document-lock/equivalence/lean-fast-lane.md"
-        fan_out = "docs/specs/prompt-document-lock/equivalence/fan-out-route.md"
+        models_6x = "docs/specs/prompt-document-lock/equivalence/codex-models-6x.md"
         expected = {
             "bootstrap-policy": ("shared-rules-codex-core", codex_core),
-            "orchestration-template": ("fan-out-route-3-13-0", fan_out),
-            "packaged-orchestration-policy": ("fan-out-route-3-13-0", fan_out),
+            "orchestration-template": ("codex-models-6x", models_6x),
+            "packaged-orchestration-policy": ("codex-models-6x", models_6x),
             "claude-orchestration-policy": ("fan-out-route-3-13-0", fan_out),
             "claude-watcher-agent": ("delegation-default-3-0-2", delegation),
             "mechanical-executor-agent": ("fast-applier-3-9-0", applier),

@@ -43,8 +43,8 @@
         "presence gates for likely long unattended work"
       ],
       "migration": {
-        "migration_id": "fan-out-route-3-13-0",
-        "equivalence": "docs/specs/prompt-document-lock/equivalence/fan-out-route.md"
+        "migration_id": "codex-models-6x",
+        "equivalence": "docs/specs/prompt-document-lock/equivalence/codex-models-6x.md"
       }
     },
     {
@@ -63,8 +63,8 @@
         "presence gates for likely long unattended work"
       ],
       "migration": {
-        "migration_id": "fan-out-route-3-13-0",
-        "equivalence": "docs/specs/prompt-document-lock/equivalence/fan-out-route.md"
+        "migration_id": "codex-models-6x",
+        "equivalence": "docs/specs/prompt-document-lock/equivalence/codex-models-6x.md"
       }
     },
     {
@@ -335,7 +335,7 @@
         "Read `INSTALL.md` completely",
         "Stop for my explicit approval before writing the home",
         "Do not assume `main`",
-        "Keep the installed default Luna/Sol policy unchanged"
+        "Keep the installed default Luna root policy unchanged"
       ]
     },
     {
