@@ -250,6 +250,36 @@ class ApplyTests(Base):
         self.assertFalse(Path("rel").exists())
 
 
+class RolesOnlyTests(Base):
+    def test_dry_run_lists_only_the_roles_command(self) -> None:
+        code, out, _ = self.run_cli("--host", "codex", "--roles-only")
+        self.assertEqual(code, 0)
+        self.assertIn("modules: core, host-codex", out)
+        self.assertIn("--roles-only", out)
+        self.assertNotIn("plugin add", out)
+        self.assertNotIn("--no-guard", out)
+
+    def test_apply_runs_roles_only_and_records_minimal_manifest(self) -> None:
+        code, _, _ = self.run_cli("--host", "codex", "--roles-only", "--apply")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn("--roles-only", self.calls[0])
+        self.assertEqual(json.loads(self.manifest.read_text())["codex"]["modules"], ["core", "host-codex"])
+
+    def test_apply_keeps_an_existing_codex_manifest(self) -> None:
+        self.manifest.parent.mkdir(parents=True)
+        mods = ["core", "host-codex", "dispatch-guard"]
+        self.manifest.write_text(json.dumps({"codex": {"modules": mods, "version": "1"}, "chain": []}))
+        code, _, _ = self.run_cli("--host", "codex", "--roles-only", "--apply")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(self.manifest.read_text())["codex"]["modules"], mods)
+
+    def test_rejected_outside_codex_or_with_module_options(self) -> None:
+        for argv in (("--host", "grok", "--roles-only"), ("--roles-only",), ("--host", "codex", "--roles-only", "--with", "jev-router")):
+            code, _, _ = self.run_cli(*argv)
+            self.assertEqual(code, 2, argv)
+
+
 class ChainOnlyTests(Base):
     """--without dispatch-guard 但 chain 在該 host 有成員：shoal hook 仍要註冊（chain-only）。"""
 

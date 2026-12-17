@@ -3090,7 +3090,14 @@ def main(argv: list[str] | None = None) -> int:
             with_autoroute=not args.no_autoroute,
         )
     except InstallAbort as exc:
-        print(f"aborted: {exc}", file=sys.stderr); return 2
+        print(f"aborted: {exc}", file=sys.stderr)
+        if "active policy path is a symlink" in str(exc):
+            print(
+                "hint: 只裝 role（policy、hook、config 都不動）：加 --roles-only；"
+                "要整合 symlink 指向的 policy：加 --follow-policy-symlink --policy-root <symlink 目標所在的目錄>",
+                file=sys.stderr,
+            )
+        return 2
     except OSError as exc:
         print(f"error: install I/O failed: {exc}", file=sys.stderr); return 1
 

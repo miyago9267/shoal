@@ -121,6 +121,11 @@ python3 tools/shoal_install.py --update --apply    # 實際更新
 | `sync <host>` | 呼叫 `tools/sync_global.py`（見下一節（每日同步）），逐 host 一行 |
 | `verify <what>` | 已安裝的 marketplace、guard（`hooks/shoal_guard.py`）與 repo 逐位元組比對 sha256，不符為 `failed` |
 
+`--update` 不替沒裝過的 host 新增 role（`~/.codex/agents` 不存在時，`sync codex` 那行只提示
+`roles not installed` 與可直接執行的指令）。第一次裝 codex role，或 `~/.codex/AGENTS.md` 是 symlink
+（例如 dotfile 管理）時，用 `python3 tools/shoal_install.py --host codex --roles-only --apply`：只寫
+`agents/*.toml`，policy、hook、config 都不動，manifest 只記 `core`、`host-codex`（該 host 已有紀錄時不改）。
+
 `claude` 或 `codex` 不在 PATH 時該 host 的步驟回報 `skipped`，不失敗。Claude `settings.json`
 的 `~` 還原，以及其他工具（remora、calico）的更新不屬於 shoal，留在 dotfile。
 

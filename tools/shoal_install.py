@@ -5,6 +5,7 @@
   python3 tools/shoal_install.py --list [--host H]
   python3 tools/shoal_install.py --host H [--with M,..] [--without M,..] [--only M,..]   dry-run（預設）
   python3 tools/shoal_install.py --host H [...] --apply
+  python3 tools/shoal_install.py --host codex --roles-only [--apply]   只裝 codex role 檔（第一次裝、policy 是 symlink 時用）
 
 dry-run 會呼叫底層 installer 的 dry-run 並顯示輸出；claude、codex、bun 等外部 CLI 以 shutil.which 解析，找不到時 dry-run 回報 skipped。
 agy 的 agents、skills 連到 hosts/agy/dist（symlink 失敗時改複製並在 manifest 記 agy_mode: copy）。
@@ -665,10 +666,17 @@ def do_list(host: Optional[str], reg: dict, env: Mapping[str, str], repo: Path =
 
 def do_install(args: argparse.Namespace, reg: dict, env: Mapping[str, str], runner: Runner, previewer: Previewer = default_previewer) -> int:
     host = args.host
-    mods, source = resolve(host, reg, env, _csv(args.with_), _csv(args.without), _csv(args.only))
+    if args.roles_only:
+        mods, source = ["core", f"host-{host}"], "--roles-only"
+    else:
+        mods, source = resolve(host, reg, env, _csv(args.with_), _csv(args.without), _csv(args.only))
     print(f"host: {host}  modules: {', '.join(mods)}  (base: {source})")
-    cmds = wrapped_commands(host, mods, env)
-    removals = explore_removal(host, mods, env)
+    if args.roles_only:
+        cmds = [[sys.executable, str(REPO / "install/install.py"), "--codex-home", str(host_home(host, env)), "--roles-only"]]
+        removals: list[Path] = []
+    else:
+        cmds = wrapped_commands(host, mods, env)
+        removals = explore_removal(host, mods, env)
     # 外部 CLI（codex plugin add、claude plugin ...）以 shutil.which 解析；找不到：dry-run 回報 skipped，--apply 失敗。
     missing: list[str] = []
     resolved: list[list[str]] = []
@@ -747,6 +755,9 @@ def do_install(args: argparse.Namespace, reg: dict, env: Mapping[str, str], runn
         path.unlink(missing_ok=True)
     if host == "claude":
         print(f"interpreter: {record_interpreter(env) or 'not recorded (hooks fall back to python3)'}")
+    if args.roles_only and manifest_modules(env, host) is not None:
+        print(f"manifest: {path} 已有 {host} 的紀錄，不改")  # 只裝 role 不該縮小既有的模組選擇
+        return 0
     print(f"manifest: {write_manifest(env, host, mods, extra_manifest)}")
     return 0
 
@@ -863,6 +874,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--chain-events", metavar="EVENTS", help=f"成員訂閱的事件（逗號分隔，{', '.join(CHAIN_EVENTS)}）；省略＝只有 PreToolUse，重新登記時沿用原值")
     p.add_argument("--chain-order", type=_num, metavar="N", help="執行順序（升冪）；預設：同名成員沿用原值，新成員為現有最大值加 1")
     p.add_argument("--chain-remove", metavar="NAME", help="從 chain 移除成員")
+    p.add_argument("--roles-only", action="store_true", help="只裝 codex 的 role 檔（policy、hook、config 都不動；host 必須是 codex）；第一次裝或 ~/.codex/AGENTS.md 是 symlink 時用")
     p.add_argument("--doctor", action="store_true", help="檢查 cross-vendor-relay 的 vendor CLI：binary 路徑、版本、登入方式、API key 警告、worktree trust 項目（唯讀）")
     p.add_argument("--update", action="store_true", help="匯出 committed HEAD、刷新 Claude／Codex marketplace、同步各 host、sha256 檢查；預設 dry-run")
     mode = p.add_mutually_exclusive_group()
@@ -886,7 +898,7 @@ def main(
             parser.error("--doctor 不能和其他動作或選項一起用")
         return do_doctor(env)
     if args.update:
-        if args.host or args.list or args.chain_add is not None or args.chain_remove is not None or args.with_ or args.without or args.only:
+        if args.host or args.roles_only or args.list or args.chain_add is not None or args.chain_remove is not None or args.with_ or args.without or args.only:
             parser.error("--update 不能和 --host、--list、--chain-*、--with、--without、--only 一起用")
         import shoal_update
 
@@ -903,6 +915,8 @@ def main(
             return 2
     if not args.host:
         parser.error("需要 --host 或 --list")
+    if args.roles_only and (args.host != "codex" or args.with_ or args.without or args.only):
+        parser.error("--roles-only 只能搭配 --host codex，不能和 --with、--without、--only 一起用")
     try:
         return do_install(args, reg, env, runner, previewer)
     except InstallError as exc:

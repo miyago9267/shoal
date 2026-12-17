@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "install"))
@@ -127,6 +128,31 @@ class AbortMessageTests(unittest.TestCase):
                               capture, link, follow_policy_symlink=True, policy_root=tmp_path / "missing")
             self.assertAborts("configured policy root is not a directory",
                               capture, link, follow_policy_symlink=True, policy_root=target)
+
+
+class PolicySymlinkHintTests(unittest.TestCase):
+    def test_cli_abort_names_the_next_commands(self) -> None:
+        import contextlib
+        import io
+        import os
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            home = root / "codex"
+            home.mkdir()
+            (root / "dot.md").write_text("# policy\n")
+            os.symlink(root / "dot.md", home / "AGENTS.md")
+            err = io.StringIO()
+            real = installer.install
+            with contextlib.redirect_stderr(err), mock.patch.object(
+                installer, "install", lambda **kw: real(**{**kw, "check_codex": False})
+            ):
+                code = installer.main(["--codex-home", str(home), "--dry-run"])
+        self.assertEqual(code, 2)
+        text = err.getvalue()
+        self.assertIn("explicit policy integration is required", text)
+        self.assertIn("--roles-only", text)
+        self.assertIn("--follow-policy-symlink --policy-root", text)
 
 
 if __name__ == "__main__":
