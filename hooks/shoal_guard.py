@@ -18,6 +18,7 @@ not release anything.  `advise` and `declare` stay selectable with SHOAL_GUARD_R
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import json
 import os
@@ -115,7 +116,14 @@ AGENT_KEYED_HOSTS = _hosts_with("agent_keyed")
 AGY_RECORD_FILE = "agy.conversations"  # state/<this>.json; not a valid id (dot), so it never collides with a session
 AGY_RECORD_MAX = 64
 AGY_PENDING_TTL = 600.0  # seconds a dispatch waits for its subagent's SessionStart
-AGY_EVENTS = frozenset({"SessionStart", "PreInvocation", "PreToolUse", "Stop"})
+AGY_EVENTS = frozenset({"SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"})
+SECURITY_EXCLUDE_FLAG = "refuses_defensive_security"
+DEFAULT_SWARM_TIERS: Dict[str, Dict[str, Any]] = {
+    "fast": {"min_capability": 2, "pick": "cheapest"},
+    "standard": {"min_capability": 3, "pick": "cheapest"},
+    "strong": {"min_capability": 4, "pick": "cheapest"},
+    "frontier": {"pick": "most_capable"},
+}
 GROK_AGENTS_MAX = 64
 GROK_AGENTS_FILE = "grok.agents"  # state/<this>.json; not a valid id (no dots), so it never collides with a session
 AGENTS_MAX = 32
@@ -356,6 +364,38 @@ MESSAGES = {
             "was not recorded. Send exactly : shoal-direct \"<reason>\" as its own shell call (no ;, &&, |, "
             "newline or other command in it), then run the edit in a separate call."
         ),
+        "SWARM_CONFIG_ERROR": "Shoal agy swarm config error: {detail}",
+        "SWARM_MODEL_DENY": (
+            'Shoal agy swarm guard: model "{model}" is not allowed. '
+            "Allowed models: {models}; available tiers: {tiers}."
+        ),
+        "SWARM_TIER_EMPTY": (
+            'Shoal agy swarm guard: tier "{tier}" has no eligible model in the configured allowlist '
+            "(allowed models: {models})."
+        ),
+        "SWARM_SECURITY_DENY": (
+            'Shoal agy swarm guard: security worker "{worker}" cannot use model "{model}" '
+            "(excluded by {flag})."
+        ),
+        "SWARM_SECURITY_TIER_DENY": (
+            'Shoal agy swarm guard: security worker "{worker}" cannot resolve tier "{tier}" '
+            "because no candidate is free of {flag}."
+        ),
+        "SWARM_ROLE_PIN": (
+            'Shoal agy swarm guard: role "{role}" is pinned to "{expected}", cannot use "{actual}".'
+        ),
+        "SWARM_ROLE_PIN_UNSPECIFIED": (
+            'Shoal agy swarm guard: pinned role "{role}" ("{expected}") prevents switching all workers '
+            "to an unspecified model."
+        ),
+        "SWARM_SECURITY_UNSPECIFIED": (
+            'Shoal agy swarm guard: security worker "{worker}" must specify an explicit compliant model '
+            '(unspecified_model="allow" cannot apply to security workers).'
+        ),
+        "SWARM_MODEL_REQUIRED": (
+            'Shoal agy swarm guard: model is required (unspecified_model="deny"). '
+            "Allowed models: {models}; available tiers: {tiers}."
+        ),
     },
     "zh-TW": {
         "ADVISE": (
@@ -444,6 +484,37 @@ MESSAGES = {
         ),
         "DECLARE_COMBINED": (
             'Shoal：: shoal-direct 要單獨一次 shell 呼叫才生效，改檔放下一次。'
+        ),
+        "SWARM_CONFIG_ERROR": "Shoal agy swarm 設定檔錯誤：{detail}",
+        "SWARM_MODEL_DENY": (
+            'Shoal agy swarm guard：模型 "{model}" 不在允許清單。'
+            "可用模型：{models}；可用 tier：{tiers}。"
+        ),
+        "SWARM_TIER_EMPTY": (
+            'Shoal agy swarm guard：tier "{tier}" 在目前設定的允許清單中沒有合規模型'
+            "（可用模型：{models}）。"
+        ),
+        "SWARM_SECURITY_DENY": (
+            'Shoal agy swarm guard：security worker "{worker}" 不可使用模型 "{model}"'
+            "（帶有排除旗標 {flag}）。"
+        ),
+        "SWARM_SECURITY_TIER_DENY": (
+            'Shoal agy swarm guard：security worker "{worker}" 無法解析 tier "{tier}"，'
+            "因為沒有不含 {flag} 的合規模型。"
+        ),
+        "SWARM_ROLE_PIN": (
+            'Shoal agy swarm guard：role "{role}" 已鎖定為 "{expected}"，不可改用 "{actual}"。'
+        ),
+        "SWARM_ROLE_PIN_UNSPECIFIED": (
+            'Shoal agy swarm guard：role "{role}" 已鎖定為 "{expected}"，不可將全體 worker 切換為未指定模型。'
+        ),
+        "SWARM_SECURITY_UNSPECIFIED": (
+            'Shoal agy swarm guard：security worker "{worker}" 必須明確指定合規模型'
+            '（不可在 unspecified_model="allow" 下繼承未知模型）。'
+        ),
+        "SWARM_MODEL_REQUIRED": (
+            'Shoal agy swarm guard：必須指定模型（unspecified_model="deny"）。'
+            "可用模型：{models}；可用 tier：{tiers}。"
         ),
     },
 }
@@ -1491,6 +1562,1007 @@ def _exit_text(env: Dict[str, str], host: str, key: str) -> str:
     return _text(env, key if host in PROMPT_DIRECT_HOSTS else key + "_ND")
 
 
+# ---------------------------------------------------------------------------
+# agy swarm model control (local config + Python 3.9 TOML fallback)
+# ---------------------------------------------------------------------------
+
+_TOML_BARE_KEY_RE = re.compile(r"[A-Za-z0-9_-]+")
+_TOML_DEC_INT_RE = re.compile(r"^[+-]?(?:0|[1-9](?:_?[0-9])*)$")
+_TOML_HEX_INT_RE = re.compile(r"^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$")
+_TOML_OCT_INT_RE = re.compile(r"^0o[0-7](?:_?[0-7])*$")
+_TOML_BIN_INT_RE = re.compile(r"^0b[01](?:_?[01])*$")
+_TOML_ESCAPES = {
+    "b": "\b",
+    "t": "\t",
+    "n": "\n",
+    "f": "\f",
+    "r": "\r",
+    '"': '"',
+    "\\": "\\",
+}
+_SWARM_TOP_KEYS = frozenset({"mode", "unspecified_model", "override_models_output", "models", "tiers", "roles"})
+_SWARM_MODEL_KEYS = frozenset({"display", "aliases", "capability", "cost", "flags"})
+_SWARM_ROLE_KEYS = frozenset({"model", "tier", "pin", "security"})
+_SWARM_MODES = frozenset({"enforce", "advise", "off"})
+_SWARM_PICKS = frozenset({"cheapest", "most_capable"})
+_SWARM_RESERVED = frozenset({"allow", "deny"})
+_SWARM_SUFFIX_RE = re.compile(r"-\d+$")
+
+
+def _check_toml_ctrl(ch: str) -> None:
+    code = ord(ch)
+    if (code < 0x20 and ch != "\t") or code == 0x7F:
+        raise ValueError("illegal control character in TOML")
+
+
+class _TomlParser:
+    """Strict TOML subset parser compatible with Python 3.9+ and matching tomllib."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.n = len(text)
+        self.pos = 0
+
+    def _skip_hws(self) -> None:
+        while self.pos < self.n and self.text[self.pos] in (" ", "\t"):
+            self.pos += 1
+
+    def _skip_comment(self) -> None:
+        if self.pos < self.n and self.text[self.pos] == "#":
+            self.pos += 1
+            while self.pos < self.n:
+                ch = self.text[self.pos]
+                if ch == "\n":
+                    break
+                if ch == "\r":
+                    if self.pos + 1 < self.n and self.text[self.pos + 1] == "\n":
+                        break
+                    raise ValueError("bare carriage return in comment")
+                _check_toml_ctrl(ch)
+                self.pos += 1
+
+    def _consume_newline(self) -> bool:
+        if self.pos >= self.n:
+            return False
+        ch = self.text[self.pos]
+        if ch == "\n":
+            self.pos += 1
+            return True
+        if ch == "\r" and self.pos + 1 < self.n and self.text[self.pos + 1] == "\n":
+            self.pos += 2
+            return True
+        return False
+
+    def _expect_line_end(self) -> None:
+        self._skip_hws()
+        self._skip_comment()
+        if self.pos < self.n and not self._consume_newline():
+            raise ValueError("unexpected trailing content on line")
+
+    def _skip_ws_comments_multiline(self) -> None:
+        while self.pos < self.n:
+            ch = self.text[self.pos]
+            if ch in (" ", "\t"):
+                self.pos += 1
+            elif self._consume_newline():
+                continue
+            elif ch == "#":
+                self._skip_comment()
+            else:
+                break
+
+    def _parse_unicode_escape(self, length: int) -> str:
+        hex_part = self.text[self.pos:self.pos + length]
+        if len(hex_part) != length:
+            raise ValueError("truncated unicode escape")
+        try:
+            cp = int(hex_part, 16)
+        except ValueError as exc:
+            raise ValueError("invalid unicode escape") from exc
+        if any(c not in "0123456789abcdefABCDEF" for c in hex_part):
+            raise ValueError("invalid hex digit in unicode escape")
+        if 0xD800 <= cp <= 0xDFFF or cp > 0x10FFFF:
+            raise ValueError("invalid unicode scalar value")
+        self.pos += length
+        return chr(cp)
+
+    def _parse_basic_string(self, multiline: bool) -> str:
+        self.pos += 3 if multiline else 1
+        if multiline:
+            self._consume_newline()
+        out: List[str] = []
+        while self.pos < self.n:
+            if multiline and self.text[self.pos:self.pos + 3] == '"""':
+                k = 0
+                while self.pos + k < self.n and self.text[self.pos + k] == '"' and k < 6:
+                    k += 1
+                if k > 5:
+                    raise ValueError("too many quotes in multiline basic string")
+                out.append('"' * (k - 3))
+                self.pos += k
+                return "".join(out)
+            ch = self.text[self.pos]
+            if not multiline and ch == '"':
+                self.pos += 1
+                return "".join(out)
+            if ch == "\\":
+                self.pos += 1
+                if self.pos >= self.n:
+                    raise ValueError("unterminated escape in string")
+                esc = self.text[self.pos]
+                if multiline and esc in (" ", "\t", "\r", "\n"):
+                    j = self.pos
+                    while j < self.n and self.text[j] in (" ", "\t"):
+                        j += 1
+                    if j >= self.n or self.text[j] not in ("\r", "\n"):
+                        raise ValueError("invalid escape in multiline string")
+                    while j < self.n:
+                        c = self.text[j]
+                        if c in (" ", "\t", "\n"):
+                            j += 1
+                        elif c == "\r" and j + 1 < self.n and self.text[j + 1] == "\n":
+                            j += 2
+                        elif c == "\r":
+                            raise ValueError("bare carriage return in multiline string")
+                        else:
+                            break
+                    self.pos = j
+                    continue
+                if esc in _TOML_ESCAPES:
+                    out.append(_TOML_ESCAPES[esc])
+                    self.pos += 1
+                elif esc == "u":
+                    self.pos += 1
+                    out.append(self._parse_unicode_escape(4))
+                elif esc == "U":
+                    self.pos += 1
+                    out.append(self._parse_unicode_escape(8))
+                else:
+                    raise ValueError("invalid escape sequence in string")
+            elif multiline and ch == "\n":
+                out.append("\n")
+                self.pos += 1
+            elif multiline and ch == "\r" and self.pos + 1 < self.n and self.text[self.pos + 1] == "\n":
+                out.append("\n")
+                self.pos += 2
+            else:
+                _check_toml_ctrl(ch)
+                out.append(ch)
+                self.pos += 1
+        raise ValueError("unterminated basic string")
+
+    def _parse_literal_string(self, multiline: bool) -> str:
+        self.pos += 3 if multiline else 1
+        if multiline:
+            self._consume_newline()
+        out: List[str] = []
+        while self.pos < self.n:
+            if multiline and self.text[self.pos:self.pos + 3] == "'''":
+                k = 0
+                while self.pos + k < self.n and self.text[self.pos + k] == "'" and k < 6:
+                    k += 1
+                if k > 5:
+                    raise ValueError("too many quotes in multiline literal string")
+                out.append("'" * (k - 3))
+                self.pos += k
+                return "".join(out)
+            ch = self.text[self.pos]
+            if not multiline and ch == "'":
+                self.pos += 1
+                return "".join(out)
+            if multiline and ch == "\n":
+                out.append("\n")
+                self.pos += 1
+            elif multiline and ch == "\r" and self.pos + 1 < self.n and self.text[self.pos + 1] == "\n":
+                out.append("\n")
+                self.pos += 2
+            else:
+                _check_toml_ctrl(ch)
+                out.append(ch)
+                self.pos += 1
+        raise ValueError("unterminated literal string")
+
+    def _parse_key_segment(self) -> str:
+        if self.pos >= self.n:
+            raise ValueError("expected key")
+        ch = self.text[self.pos]
+        if ch == '"':
+            if self.text[self.pos:self.pos + 3] == '"""':
+                raise ValueError("multiline basic string cannot be a key")
+            return self._parse_basic_string(False)
+        if ch == "'":
+            if self.text[self.pos:self.pos + 3] == "'''":
+                raise ValueError("multiline literal string cannot be a key")
+            return self._parse_literal_string(False)
+        m = _TOML_BARE_KEY_RE.match(self.text, self.pos)
+        if m is None:
+            raise ValueError("invalid key")
+        self.pos = m.end()
+        return m.group(0)
+
+    def _parse_key_path(self) -> Tuple[str, ...]:
+        parts = [self._parse_key_segment()]
+        while True:
+            self._skip_hws()
+            if self.pos < self.n and self.text[self.pos] == ".":
+                self.pos += 1
+                self._skip_hws()
+                parts.append(self._parse_key_segment())
+            else:
+                break
+        return tuple(parts)
+
+    def _parse_array(self) -> List[Any]:
+        self.pos += 1
+        items: List[Any] = []
+        while True:
+            self._skip_ws_comments_multiline()
+            if self.pos >= self.n:
+                raise ValueError("unterminated array")
+            if self.text[self.pos] == "]":
+                self.pos += 1
+                return items
+            items.append(self._parse_value())
+            self._skip_ws_comments_multiline()
+            if self.pos < self.n and self.text[self.pos] == ",":
+                self.pos += 1
+            elif self.pos < self.n and self.text[self.pos] == "]":
+                self.pos += 1
+                return items
+            else:
+                raise ValueError("expected ',' or ']' in array")
+
+    def _parse_inline_table(self) -> Dict[str, Any]:
+        self.pos += 1
+        self._skip_hws()
+        tbl: Dict[str, Any] = {}
+        inline_paths: Set[Tuple[str, ...]] = set()
+        if self.pos < self.n and self.text[self.pos] == "}":
+            self.pos += 1
+            return tbl
+        while True:
+            kpath = self._parse_key_path()
+            self._skip_hws()
+            if self.pos >= self.n or self.text[self.pos] != "=":
+                raise ValueError("expected '=' in inline table")
+            self.pos += 1
+            self._skip_hws()
+            val = self._parse_value()
+            cur: Dict[str, Any] = tbl
+            for idx, seg in enumerate(kpath[:-1]):
+                prefix = kpath[:idx + 1]
+                if prefix in inline_paths:
+                    raise ValueError("cannot mutate inline table")
+                if seg not in cur:
+                    cur[seg] = {}
+                elif not isinstance(cur[seg], dict):
+                    raise ValueError("key conflict in inline table")
+                cur = cur[seg]
+            last = kpath[-1]
+            if last in cur:
+                raise ValueError("duplicate key in inline table")
+            cur[last] = val
+            if isinstance(val, dict):
+                inline_paths.add(kpath)
+            self._skip_hws()
+            if self.pos < self.n and self.text[self.pos] == ",":
+                self.pos += 1
+                self._skip_hws()
+                if self.pos < self.n and self.text[self.pos] == "}":
+                    raise ValueError("trailing comma not allowed in inline table")
+            elif self.pos < self.n and self.text[self.pos] == "}":
+                self.pos += 1
+                return tbl
+            else:
+                raise ValueError("expected ',' or '}' in inline table")
+
+    def _parse_scalar(self) -> Any:
+        start = self.pos
+        while self.pos < self.n and self.text[self.pos] not in " \t\r\n#,]}":
+            _check_toml_ctrl(self.text[self.pos])
+            self.pos += 1
+        token = self.text[start:self.pos]
+        if not token:
+            raise ValueError("expected value")
+        if token == "true":
+            return True
+        if token == "false":
+            return False
+        if _TOML_DEC_INT_RE.match(token):
+            return int(token.replace("_", ""), 10)
+        if _TOML_HEX_INT_RE.match(token):
+            return int(token.replace("_", ""), 16)
+        if _TOML_OCT_INT_RE.match(token):
+            return int(token.replace("_", ""), 8)
+        if _TOML_BIN_INT_RE.match(token):
+            return int(token.replace("_", ""), 2)
+        raise ValueError("invalid or unsupported TOML scalar: %r" % (token,))
+
+    def _parse_value(self) -> Any:
+        if self.pos >= self.n:
+            raise ValueError("expected value")
+        ch = self.text[self.pos]
+        if ch == '"':
+            return self._parse_basic_string(self.text[self.pos:self.pos + 3] == '"""')
+        if ch == "'":
+            return self._parse_literal_string(self.text[self.pos:self.pos + 3] == "'''")
+        if ch == "[":
+            return self._parse_array()
+        if ch == "{":
+            return self._parse_inline_table()
+        return self._parse_scalar()
+
+    def parse(self) -> Dict[str, Any]:
+        root: Dict[str, Any] = {}
+        current_table: Dict[str, Any] = root
+        current_prefix: Tuple[str, ...] = ()
+        explicit_tables: Set[Tuple[str, ...]] = set()
+        dotted_tables: Set[Tuple[str, ...]] = set()
+        inline_tables: Set[Tuple[str, ...]] = set()
+        while True:
+            self._skip_ws_comments_multiline()
+            if self.pos >= self.n:
+                return root
+            if self.text[self.pos] == "[":
+                if self.text[self.pos:self.pos + 2] == "[[":
+                    raise ValueError("array of tables is unsupported")
+                self.pos += 1
+                self._skip_hws()
+                tpath = self._parse_key_path()
+                self._skip_hws()
+                if self.pos >= self.n or self.text[self.pos] != "]":
+                    raise ValueError("expected ']' in table header")
+                self.pos += 1
+                self._expect_line_end()
+                cur = root
+                for idx, seg in enumerate(tpath[:-1]):
+                    prefix = tpath[:idx + 1]
+                    if prefix in inline_tables:
+                        raise ValueError("cannot reopen inline table")
+                    if seg not in cur:
+                        cur[seg] = {}
+                    elif not isinstance(cur[seg], dict):
+                        raise ValueError("table path conflicts with existing key")
+                    cur = cur[seg]
+                if tpath in explicit_tables or tpath in dotted_tables or tpath in inline_tables:
+                    raise ValueError("duplicate table header")
+                last = tpath[-1]
+                if last in cur:
+                    if not isinstance(cur[last], dict):
+                        raise ValueError("table conflicts with existing key")
+                else:
+                    cur[last] = {}
+                explicit_tables.add(tpath)
+                current_table = cur[last]
+                current_prefix = tpath
+            else:
+                kpath = self._parse_key_path()
+                self._skip_hws()
+                if self.pos >= self.n or self.text[self.pos] != "=":
+                    raise ValueError("expected '=' after key")
+                self.pos += 1
+                self._skip_hws()
+                val = self._parse_value()
+                self._expect_line_end()
+                cur = current_table
+                for idx, seg in enumerate(kpath[:-1]):
+                    prefix = current_prefix + kpath[:idx + 1]
+                    if prefix in explicit_tables or prefix in inline_tables:
+                        raise ValueError("cannot extend closed table via dotted key")
+                    if seg not in cur:
+                        cur[seg] = {}
+                        dotted_tables.add(prefix)
+                    elif not isinstance(cur[seg], dict):
+                        raise ValueError("dotted key conflicts with existing scalar")
+                    cur = cur[seg]
+                last = kpath[-1]
+                if last in cur:
+                    raise ValueError("duplicate key: %r" % (last,))
+                cur[last] = val
+                if isinstance(val, dict):
+                    inline_tables.add(current_prefix + kpath)
+
+
+def _parse_toml_fallback(text: str) -> Dict[str, Any]:
+    """Parse a strict TOML subset on Python 3.9/3.10 without third-party packages."""
+    if not isinstance(text, str):
+        raise ValueError("TOML input must be a string")
+    return _TomlParser(text).parse()
+
+
+def _parse_toml(text: str) -> Dict[str, Any]:
+    try:
+        import tomllib as _tomllib  # type: ignore[import-not-found]
+    except ImportError:
+        return _parse_toml_fallback(text)
+    return _tomllib.loads(text)
+
+
+def _expand_config_path(raw: str, home: Path) -> Path:
+    if raw == "~" or raw.startswith("~/") or (WINDOWS and raw.startswith("~\\")):
+        return Path(str(home) + raw[1:])
+    if raw.startswith("~"):
+        return Path(os.path.expanduser(raw))
+    return Path(raw)
+
+
+def _agy_swarm_config_path(env: Dict[str, str], home: Path) -> Tuple[Path, bool]:
+    """Return (config_path, explicit_env_override)."""
+    raw = env.get("SHOAL_AGY_SWARM_CONFIG", "")
+    if raw:
+        return _expand_config_path(raw, home), True
+    base = _abs_env_dir(env, "XDG_CONFIG_HOME", home / ".config")
+    return base / "shoal" / "agy-swarm.local.toml", False
+
+
+def _resolve_tier_from_data(
+    models: Dict[str, Dict[str, Any]],
+    tiers: Dict[str, Dict[str, Any]],
+    tier_name: str,
+    is_security: bool,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Deterministic tier resolution matching tools/resolve.py.
+
+    Returns (model_id, error_kind) where error_kind is None | "security_excluded" | "no_candidates".
+    """
+    rule = tiers[tier_name]
+    if "model" in rule:
+        mid = rule["model"]
+        if is_security and SECURITY_EXCLUDE_FLAG in models[mid]["flags"]:
+            return None, "security_excluded"
+        return mid, None
+    pick = rule["pick"]
+    if pick == "cheapest":
+        floor = rule["min_capability"]
+        cap_matched = [(mid, spec) for mid, spec in models.items() if spec["capability"] >= floor]
+    else:
+        cap_matched = list(models.items())
+    if not cap_matched:
+        return None, "no_candidates"
+    if is_security:
+        eligible = [(mid, spec) for mid, spec in cap_matched if SECURITY_EXCLUDE_FLAG not in spec["flags"]]
+        if not eligible:
+            return None, "security_excluded"
+    else:
+        eligible = cap_matched
+    if pick == "cheapest":
+        chosen = min(eligible, key=lambda item: (item[1]["cost"], item[1]["capability"], item[0]))
+    else:
+        chosen = min(eligible, key=lambda item: (-item[1]["capability"], item[1]["cost"], item[0]))
+    return chosen[0], None
+
+
+def _validate_agy_swarm_schema(doc: Dict[str, Any], mode: str) -> Dict[str, Any]:
+    """Step C validation for agy-swarm.local.toml."""
+    unknown_top = set(doc) - _SWARM_TOP_KEYS
+    if unknown_top:
+        raise ValueError("unknown top-level keys: %s" % (", ".join(sorted(unknown_top)),))
+
+    override_output = doc.get("override_models_output", True)
+    if not isinstance(override_output, bool):
+        raise ValueError("override_models_output must be a boolean")
+
+    raw_models = doc.get("models")
+    if not isinstance(raw_models, dict) or not raw_models:
+        raise ValueError("models must be a non-empty table")
+    models: Dict[str, Dict[str, Any]] = {}
+    for mid, raw_spec in raw_models.items():
+        if not isinstance(mid, str) or not mid.strip():
+            raise ValueError("model id must be a non-empty string")
+        if not isinstance(raw_spec, dict):
+            raise ValueError("models.%s must be a table" % (mid,))
+        unknown_m = set(raw_spec) - _SWARM_MODEL_KEYS
+        if unknown_m:
+            raise ValueError("unknown keys in models.%s: %s" % (mid, ", ".join(sorted(unknown_m))))
+        entry: Dict[str, Any] = {}
+        if "display" in raw_spec:
+            display = raw_spec["display"]
+            if not isinstance(display, str) or not display.strip():
+                raise ValueError("models.%s.display must be a non-empty string" % (mid,))
+            entry["display"] = display
+        aliases = raw_spec.get("aliases", [])
+        if not isinstance(aliases, list) or not all(isinstance(a, str) and bool(a.strip()) for a in aliases):
+            raise ValueError("models.%s.aliases must be a list of non-empty strings" % (mid,))
+        entry["aliases"] = list(aliases)
+        for axis in ("capability", "cost"):
+            val = raw_spec.get(axis, 3)
+            if not _is_int(val) or not 1 <= val <= 5:
+                raise ValueError("models.%s.%s must be an integer 1..5" % (mid, axis))
+            entry[axis] = val
+        flags = raw_spec.get("flags", [])
+        if not isinstance(flags, list) or not all(isinstance(f, str) for f in flags):
+            raise ValueError("models.%s.flags must be a list of strings" % (mid,))
+        entry["flags"] = list(flags)
+        models[mid] = entry
+
+    tiers: Dict[str, Dict[str, Any]] = {k: dict(v) for k, v in DEFAULT_SWARM_TIERS.items()}
+    explicit_tiers: Set[str] = set()
+    raw_tiers = doc.get("tiers")
+    if raw_tiers is not None:
+        if not isinstance(raw_tiers, dict):
+            raise ValueError("tiers must be a table")
+        seen_user_tier_norms: Set[str] = set()
+        for tname, tspec in raw_tiers.items():
+            if not isinstance(tname, str) or not tname.strip():
+                raise ValueError("tier name must be a non-empty string")
+            tnorm = tname.strip().lower()
+            if tnorm in _SWARM_RESERVED:
+                raise ValueError("tier name cannot be reserved word %r" % (tname,))
+            if tnorm in seen_user_tier_norms:
+                raise ValueError("duplicate normalized tier name %r" % (tname,))
+            if tnorm in DEFAULT_SWARM_TIERS and tname != tnorm:
+                raise ValueError("tier %r conflicts with default tier %r" % (tname, tnorm))
+            seen_user_tier_norms.add(tnorm)
+            if not isinstance(tspec, dict):
+                raise ValueError("tiers.%s must be a table" % (tname,))
+            if "model" in tspec:
+                if set(tspec) != {"model"}:
+                    raise ValueError("tiers.%s with model cannot combine pick/min_capability or unknown keys" % (tname,))
+                pinned = tspec["model"]
+                if not isinstance(pinned, str) or not pinned.strip() or pinned not in models:
+                    raise ValueError("tiers.%s.model %r must exist in [models]" % (tname, pinned))
+                tiers[tname] = {"model": pinned}
+            else:
+                unknown_t = set(tspec) - {"pick", "min_capability"}
+                if unknown_t:
+                    raise ValueError("unknown keys in tiers.%s: %s" % (tname, ", ".join(sorted(unknown_t))))
+                pick = tspec.get("pick")
+                if pick not in _SWARM_PICKS:
+                    raise ValueError("tiers.%s.pick must be 'cheapest' or 'most_capable'" % (tname,))
+                if pick == "cheapest":
+                    floor = tspec.get("min_capability")
+                    if not _is_int(floor) or not 1 <= floor <= 5:
+                        raise ValueError("tiers.%s.min_capability must be an integer 1..5" % (tname,))
+                    tiers[tname] = {"pick": "cheapest", "min_capability": floor}
+                else:
+                    if "min_capability" in tspec:
+                        raise ValueError("tiers.%s with pick='most_capable' cannot set min_capability" % (tname,))
+                    tiers[tname] = {"pick": "most_capable"}
+            explicit_tiers.add(tname)
+
+    tier_lookup: Dict[str, str] = {}
+    for tname in tiers:
+        tnorm = tname.strip().lower()
+        if tnorm in _SWARM_RESERVED or tnorm in tier_lookup:
+            raise ValueError("tier namespace collision on %r" % (tname,))
+        tier_lookup[tnorm] = tname
+
+    model_lookup: Dict[str, str] = {}
+    for mid, mspec in models.items():
+        tokens = [mid]
+        if "display" in mspec:
+            tokens.append(mspec["display"])
+        tokens.extend(mspec["aliases"])
+        for tok in tokens:
+            norm = tok.strip().lower()
+            if norm in _SWARM_RESERVED:
+                raise ValueError("model identifier %r conflicts with reserved keyword" % (tok,))
+            if norm in tier_lookup:
+                raise ValueError("model identifier %r conflicts with tier %r" % (tok, tier_lookup[norm]))
+            if norm in model_lookup:
+                raise ValueError("conflicting model identifier %r" % (tok,))
+            model_lookup[norm] = mid
+
+    for tname in explicit_tiers:
+        mid, _ = _resolve_tier_from_data(models, tiers, tname, is_security=False)
+        if mid is None:
+            raise ValueError("explicit tier %r has no eligible candidate in [models]" % (tname,))
+
+    raw_unspec = doc.get("unspecified_model", "allow")
+    if not isinstance(raw_unspec, str) or not raw_unspec.strip():
+        raise ValueError("unspecified_model must be a non-empty string")
+    unspec_norm = raw_unspec.strip().lower()
+    if unspec_norm in _SWARM_RESERVED:
+        unspec_kind, unspec_target = unspec_norm, raw_unspec.strip().lower()
+    elif unspec_norm in model_lookup:
+        unspec_kind, unspec_target = "model", model_lookup[unspec_norm]
+    elif unspec_norm in tier_lookup:
+        tname = tier_lookup[unspec_norm]
+        mid, _ = _resolve_tier_from_data(models, tiers, tname, is_security=False)
+        if mid is None:
+            raise ValueError("unspecified_model tier %r has no eligible candidate" % (tname,))
+        unspec_kind, unspec_target = "tier", tname
+    else:
+        raise ValueError("unspecified_model %r is not allow/deny or a valid model/tier" % (raw_unspec,))
+
+    roles: Dict[str, Dict[str, Any]] = {}
+    raw_roles = doc.get("roles")
+    if raw_roles is not None:
+        if not isinstance(raw_roles, dict):
+            raise ValueError("roles must be a table")
+        for rname, rspec in raw_roles.items():
+            if not isinstance(rname, str) or not rname.strip():
+                raise ValueError("role name must be a non-empty string")
+            rkey = rname.strip()
+            if rkey in roles:
+                raise ValueError("duplicate role name %r" % (rkey,))
+            if not isinstance(rspec, dict):
+                raise ValueError("roles.%s must be a table" % (rname,))
+            unknown_r = set(rspec) - _SWARM_ROLE_KEYS
+            if unknown_r:
+                raise ValueError("unknown keys in roles.%s: %s" % (rname, ", ".join(sorted(unknown_r))))
+            if "model" in rspec and "tier" in rspec:
+                raise ValueError("roles.%s cannot set both model and tier" % (rname,))
+            pin = rspec.get("pin", False)
+            if not isinstance(pin, bool):
+                raise ValueError("roles.%s.pin must be a boolean" % (rname,))
+            if pin and "model" not in rspec and "tier" not in rspec:
+                raise ValueError("roles.%s with pin=true requires model or tier" % (rname,))
+            if "security" in rspec and not isinstance(rspec["security"], bool):
+                raise ValueError("roles.%s.security must be a boolean" % (rname,))
+            implied_sec = rkey == "security" or rkey.startswith("security-")
+            if implied_sec and rspec.get("security") is False:
+                raise ValueError("roles.%s cannot downgrade security to false" % (rname,))
+            is_sec = True if implied_sec else bool(rspec.get("security", False))
+            role_entry: Dict[str, Any] = {"pin": pin, "security": is_sec}
+            if "model" in rspec:
+                rmodel = rspec["model"]
+                if not isinstance(rmodel, str) or not rmodel.strip():
+                    raise ValueError("roles.%s.model must be a non-empty string" % (rname,))
+                mnorm = rmodel.strip().lower()
+                if mnorm not in model_lookup:
+                    raise ValueError("roles.%s.model %r not found in [models]" % (rname, rmodel))
+                resolved_mid = model_lookup[mnorm]
+                if is_sec and SECURITY_EXCLUDE_FLAG in models[resolved_mid]["flags"]:
+                    raise ValueError(
+                        "security role %r cannot use model %r (%s)" % (rkey, resolved_mid, SECURITY_EXCLUDE_FLAG)
+                    )
+                role_entry["model"] = resolved_mid
+            if "tier" in rspec:
+                rtier = rspec["tier"]
+                if not isinstance(rtier, str) or not rtier.strip():
+                    raise ValueError("roles.%s.tier must be a non-empty string" % (rname,))
+                tnorm = rtier.strip().lower()
+                if tnorm not in tier_lookup:
+                    raise ValueError("roles.%s.tier %r is not a valid tier" % (rname, rtier))
+                resolved_tier = tier_lookup[tnorm]
+                cand, _ = _resolve_tier_from_data(models, tiers, resolved_tier, is_security=is_sec)
+                if cand is None:
+                    raise ValueError(
+                        "role %r tier %r has no compliant model%s"
+                        % (rkey, resolved_tier, " (security)" if is_sec else "")
+                    )
+                role_entry["tier"] = resolved_tier
+            roles[rkey] = role_entry
+
+    return {
+        "mode": mode,
+        "override_models_output": override_output,
+        "models": models,
+        "tiers": tiers,
+        "explicit_tiers": explicit_tiers,
+        "model_lookup": model_lookup,
+        "tier_lookup": tier_lookup,
+        "unspecified": (unspec_kind, unspec_target, raw_unspec),
+        "roles": roles,
+    }
+
+
+def _load_agy_swarm_config(env: Dict[str, str], home: Path) -> Tuple[str, Optional[Dict[str, Any]], Optional[str]]:
+    """Load and validate agy swarm config.
+
+    Returns (status, config_dict_or_mode, error_detail):
+      status in ("none", "off", "ok", "step_a_error", "step_c_error").
+    """
+    path, explicit = _agy_swarm_config_path(env, home)
+    if not explicit:
+        try:
+            os.lstat(str(path))
+        except OSError as exc:
+            if exc.errno in (errno.ENOENT, errno.ENOTDIR):
+                return "none", None, None
+            return "step_a_error", None, "cannot stat config %s: %s" % (path, exc)
+    fd = _open_readable(path)
+    if fd is None:
+        return "step_a_error", None, "config missing or unreadable: %s" % (path,)
+    try:
+        raw = os.read(fd, MAX_SETTINGS_BYTES + 1)
+    except OSError as exc:
+        return "step_a_error", None, "cannot read config %s: %s" % (path, exc)
+    finally:
+        os.close(fd)
+    if len(raw) > MAX_SETTINGS_BYTES:
+        return "step_a_error", None, "config exceeds %d bytes: %s" % (MAX_SETTINGS_BYTES, path)
+    try:
+        text = raw.decode("utf-8")
+        doc = _parse_toml(text)
+    except (UnicodeDecodeError, ValueError) as exc:
+        return "step_a_error", None, "invalid TOML in %s: %s" % (path, exc)
+    if not isinstance(doc, dict):
+        return "step_a_error", None, "config root must be a TOML table"
+    mode = doc.get("mode", "enforce")
+    if not isinstance(mode, str) or mode not in _SWARM_MODES:
+        return "step_a_error", None, "mode must be 'enforce', 'advise', or 'off'"
+    if mode == "off":
+        return "off", {"mode": "off"}, None
+    try:
+        cfg = _validate_agy_swarm_schema(doc, mode)
+    except ValueError as exc:
+        return "step_c_error", {"mode": mode}, str(exc)
+    cfg["config_path"] = str(path)
+    return "ok", cfg, None
+
+
+def _swarm_available_lists(cfg: Dict[str, Any]) -> Tuple[str, str]:
+    models_s = ", ".join(sorted(cfg["models"]))
+    avail_tiers = [
+        t for t in cfg["tiers"] if _resolve_tier_from_data(cfg["models"], cfg["tiers"], t, False)[0] is not None
+    ]
+    tiers_s = ", ".join(avail_tiers) if avail_tiers else "(none)"
+    return models_s, tiers_s
+
+
+def _resolve_role_expected_id(cfg: Dict[str, Any], role_cfg: Dict[str, Any]) -> Optional[str]:
+    if "model" in role_cfg:
+        return role_cfg["model"]
+    if "tier" in role_cfg:
+        mid, _ = _resolve_tier_from_data(cfg["models"], cfg["tiers"], role_cfg["tier"], role_cfg["security"])
+        return mid
+    return None
+
+
+def _evaluate_agy_swarm_pre(cfg: Dict[str, Any], args: Dict[str, Any], env: Dict[str, str]) -> Dict[str, Any]:
+    """Evaluate PreToolUse swarm(action='add'|'model') against validated config."""
+    action = args.get("action")
+    raw_name_val = args.get("name")
+    raw_name = raw_name_val.strip() if isinstance(raw_name_val, str) else ""
+    is_broadcast_all = action == "model" and raw_name == "all"
+
+    role_name: Optional[str] = None
+    role_cfg: Optional[Dict[str, Any]] = None
+    if is_broadcast_all:
+        is_security = any(r["security"] for r in cfg["roles"].values())
+        worker_label = "all"
+    else:
+        base_name = _SWARM_SUFFIX_RE.sub("", raw_name) if raw_name else ""
+        if raw_name and raw_name in cfg["roles"]:
+            role_name, role_cfg = raw_name, cfg["roles"][raw_name]
+        elif base_name and base_name in cfg["roles"]:
+            role_name, role_cfg = base_name, cfg["roles"][base_name]
+        is_security = bool(role_cfg and role_cfg["security"]) or base_name == "security" or base_name.startswith("security-")
+        worker_label = raw_name or "(unnamed)"
+
+    raw_model = args.get("model")
+    has_model = isinstance(raw_model, str) and bool(raw_model.strip())
+    if raw_model is not None and not isinstance(raw_model, str):
+        models_s, tiers_s = _swarm_available_lists(cfg)
+        return {
+            "kind": "deny",
+            "rule": "SWARM_MODEL_DENY",
+            "reason": _text(env, "SWARM_MODEL_DENY", model=repr(raw_model), models=models_s, tiers=tiers_s),
+        }
+
+    models_s, tiers_s = _swarm_available_lists(cfg)
+
+    def _check_pins(target_id: Optional[str]) -> Optional[Dict[str, Any]]:
+        if is_broadcast_all:
+            for rname in sorted(cfg["roles"]):
+                rcfg = cfg["roles"][rname]
+                if not rcfg["pin"]:
+                    continue
+                expected = _resolve_role_expected_id(cfg, rcfg)
+                if target_id is None:
+                    return {
+                        "kind": "deny",
+                        "rule": "SWARM_ROLE_PIN",
+                        "reason": _text(env, "SWARM_ROLE_PIN_UNSPECIFIED", role=rname, expected=expected),
+                    }
+                if target_id != expected:
+                    return {
+                        "kind": "deny",
+                        "rule": "SWARM_ROLE_PIN",
+                        "reason": _text(env, "SWARM_ROLE_PIN", role=rname, expected=expected, actual=target_id),
+                    }
+            return None
+        if role_cfg is not None and role_cfg["pin"]:
+            expected = _resolve_role_expected_id(cfg, role_cfg)
+            if target_id != expected:
+                return {
+                    "kind": "deny",
+                    "rule": "SWARM_ROLE_PIN",
+                    "reason": _text(env, "SWARM_ROLE_PIN", role=role_name, expected=expected, actual=target_id),
+                }
+        return None
+
+    target_id: Optional[str] = None
+    if has_model:
+        assert isinstance(raw_model, str)
+        norm = raw_model.strip().lower()
+        if norm in cfg["model_lookup"]:
+            target_id = cfg["model_lookup"][norm]
+            if is_security and SECURITY_EXCLUDE_FLAG in cfg["models"][target_id]["flags"]:
+                return {
+                    "kind": "deny",
+                    "rule": "SWARM_SECURITY_DENY",
+                    "reason": _text(
+                        env, "SWARM_SECURITY_DENY", worker=worker_label, model=target_id, flag=SECURITY_EXCLUDE_FLAG
+                    ),
+                }
+        elif norm in cfg["tier_lookup"]:
+            tier_name = cfg["tier_lookup"][norm]
+            target_id, err_kind = _resolve_tier_from_data(cfg["models"], cfg["tiers"], tier_name, is_security)
+            if target_id is None:
+                if err_kind == "security_excluded":
+                    return {
+                        "kind": "deny",
+                        "rule": "SWARM_SECURITY_DENY",
+                        "reason": _text(
+                            env,
+                            "SWARM_SECURITY_TIER_DENY",
+                            worker=worker_label,
+                            tier=tier_name,
+                            flag=SECURITY_EXCLUDE_FLAG,
+                        ),
+                    }
+                return {
+                    "kind": "deny",
+                    "rule": "SWARM_MODEL_DENY",
+                    "reason": _text(env, "SWARM_TIER_EMPTY", tier=tier_name, models=models_s),
+                }
+        else:
+            return {
+                "kind": "deny",
+                "rule": "SWARM_MODEL_DENY",
+                "reason": _text(env, "SWARM_MODEL_DENY", model=raw_model, models=models_s, tiers=tiers_s),
+            }
+        pin_err = _check_pins(target_id)
+        if pin_err is not None:
+            return pin_err
+        if raw_model != target_id:
+            return {"kind": "overwrite", "target_id": target_id}
+        return {"kind": "allow"}
+
+    # No explicit model passed
+    if not is_broadcast_all and role_cfg is not None and ("model" in role_cfg or "tier" in role_cfg):
+        if "model" in role_cfg:
+            target_id = role_cfg["model"]
+            if is_security and SECURITY_EXCLUDE_FLAG in cfg["models"][target_id]["flags"]:
+                return {
+                    "kind": "deny",
+                    "rule": "SWARM_SECURITY_DENY",
+                    "reason": _text(
+                        env, "SWARM_SECURITY_DENY", worker=worker_label, model=target_id, flag=SECURITY_EXCLUDE_FLAG
+                    ),
+                }
+        else:
+            tier_name = role_cfg["tier"]
+            target_id, err_kind = _resolve_tier_from_data(cfg["models"], cfg["tiers"], tier_name, is_security)
+            if target_id is None:
+                if err_kind == "security_excluded":
+                    return {
+                        "kind": "deny",
+                        "rule": "SWARM_SECURITY_DENY",
+                        "reason": _text(
+                            env,
+                            "SWARM_SECURITY_TIER_DENY",
+                            worker=worker_label,
+                            tier=tier_name,
+                            flag=SECURITY_EXCLUDE_FLAG,
+                        ),
+                    }
+                return {
+                    "kind": "deny",
+                    "rule": "SWARM_MODEL_DENY",
+                    "reason": _text(env, "SWARM_TIER_EMPTY", tier=tier_name, models=models_s),
+                }
+        return {"kind": "overwrite", "target_id": target_id}
+
+    unspec_kind, unspec_target, _ = cfg["unspecified"]
+    if unspec_kind == "allow":
+        if is_security:
+            return {
+                "kind": "deny",
+                "rule": "SWARM_SECURITY_UNSPECIFIED",
+                "reason": _text(env, "SWARM_SECURITY_UNSPECIFIED", worker=worker_label),
+            }
+        pin_err = _check_pins(None)
+        if pin_err is not None:
+            return pin_err
+        return {"kind": "allow"}
+    if unspec_kind == "deny":
+        return {
+            "kind": "deny",
+            "rule": "SWARM_MODEL_REQUIRED",
+            "reason": _text(env, "SWARM_MODEL_REQUIRED", models=models_s, tiers=tiers_s),
+        }
+    if unspec_kind == "model":
+        target_id = unspec_target
+        if is_security and SECURITY_EXCLUDE_FLAG in cfg["models"][target_id]["flags"]:
+            return {
+                "kind": "deny",
+                "rule": "SWARM_SECURITY_DENY",
+                "reason": _text(
+                    env, "SWARM_SECURITY_DENY", worker=worker_label, model=target_id, flag=SECURITY_EXCLUDE_FLAG
+                ),
+            }
+    else:
+        target_id, err_kind = _resolve_tier_from_data(cfg["models"], cfg["tiers"], unspec_target, is_security)
+        if target_id is None:
+            if err_kind == "security_excluded":
+                return {
+                    "kind": "deny",
+                    "rule": "SWARM_SECURITY_DENY",
+                    "reason": _text(
+                        env,
+                        "SWARM_SECURITY_TIER_DENY",
+                        worker=worker_label,
+                        tier=unspec_target,
+                        flag=SECURITY_EXCLUDE_FLAG,
+                    ),
+                }
+            return {
+                "kind": "deny",
+                "rule": "SWARM_MODEL_DENY",
+                "reason": _text(env, "SWARM_TIER_EMPTY", tier=unspec_target, models=models_s),
+            }
+    pin_err = _check_pins(target_id)
+    if pin_err is not None:
+        return pin_err
+    return {"kind": "overwrite", "target_id": target_id}
+
+
+def _format_agy_swarm_models(cfg: Dict[str, Any], env: Dict[str, str]) -> str:
+    zh = env.get("SHOAL_GUARD_LANG") == "zh-TW"
+    lines: List[str] = []
+    if zh:
+        lines.append(
+            "Shoal agy swarm 可用模型清單（依本機設定 agy-swarm.local.toml 篩選，mode=%s）：" % (cfg["mode"],)
+        )
+    else:
+        lines.append(
+            "Shoal agy swarm allowed models (filtered by local config agy-swarm.local.toml; mode=%s):"
+            % (cfg["mode"],)
+        )
+    lines.append("Models:")
+    for mid in sorted(cfg["models"]):
+        spec = cfg["models"][mid]
+        parts = []
+        if "display" in spec:
+            parts.append("display=%r" % (spec["display"],))
+        if spec["aliases"]:
+            parts.append("aliases=%s" % (", ".join(spec["aliases"]),))
+        parts.append("capability=%d" % (spec["capability"],))
+        parts.append("cost=%d" % (spec["cost"],))
+        if spec["flags"]:
+            parts.append("flags=[%s]" % (", ".join(spec["flags"]),))
+        lines.append("  - %s (%s)" % (mid, "; ".join(parts)))
+    lines.append("Tiers:")
+    for tname in cfg["tiers"]:
+        normal_id, _ = _resolve_tier_from_data(cfg["models"], cfg["tiers"], tname, is_security=False)
+        if normal_id is None:
+            continue
+        sec_id, _ = _resolve_tier_from_data(cfg["models"], cfg["tiers"], tname, is_security=True)
+        if sec_id == normal_id:
+            lines.append("  - %s -> %s" % (tname, normal_id))
+        elif sec_id is not None:
+            lines.append("  - %s -> %s (security: %s)" % (tname, normal_id, sec_id))
+        else:
+            lines.append("  - %s -> %s (security: none)" % (tname, normal_id))
+    lines.append("Roles:")
+    if cfg["roles"]:
+        for rname in sorted(cfg["roles"]):
+            rcfg = cfg["roles"][rname]
+            desc: List[str] = []
+            if "model" in rcfg:
+                desc.append("model=%s" % (rcfg["model"],))
+            elif "tier" in rcfg:
+                resolved = _resolve_role_expected_id(cfg, rcfg)
+                desc.append("tier=%s -> %s" % (rcfg["tier"], resolved))
+            if rcfg["pin"]:
+                desc.append("pin=true")
+            if rcfg["security"]:
+                desc.append("security=true")
+            lines.append("  - %s: %s" % (rname, ", ".join(desc) if desc else "(default)"))
+    else:
+        lines.append("  (none)")
+    unspec_kind, unspec_target, raw_unspec = cfg["unspecified"]
+    if unspec_kind in ("allow", "deny"):
+        lines.append("unspecified_model: %s" % (unspec_kind,))
+    else:
+        lines.append("unspecified_model: %s (%s -> %s)" % (raw_unspec, unspec_kind, unspec_target))
+    return "\n".join(lines)
+
+
 class _Guard:
     """One evaluation: holds env, home, host, mode and the lazily verified state dir."""
 
@@ -1549,15 +2621,27 @@ class _Guard:
         file: Optional[str] = None,
         notify: bool = False,
         note: Optional[str] = None,
+        mode: Optional[str] = None,
     ) -> Dict[str, Any]:
-        if decision in ("skip", "deny", "would_deny", "advise", "allow", "state", "block", "would_block"):
-            self.log(decision, rule=rule, skip_reason=skip, file=file, reason=note)
+        log_mode = self.mode if mode is None else mode
+        if decision in (
+            "skip",
+            "deny",
+            "would_deny",
+            "advise",
+            "allow",
+            "state",
+            "block",
+            "would_block",
+            "would_overwrite",
+        ):
+            self.log(decision, rule=rule, skip_reason=skip, file=file, reason=note, mode=log_mode)
         return {
             "decision": decision,
             "rule": rule,
             "skip_reason": skip,
             "reason": reason,
-            "mode": self.mode,
+            "mode": log_mode,
             "notify": notify,
         }
 
@@ -1943,6 +3027,65 @@ class _Guard:
             return self.result("skip", "LEAF", skip="leaf_dispatch_not_enforced")
         self.event = dict(self.event, is_subagent=True, role=rec["role"] or None, conv_class=rec["cls"])
         return self.subagent()
+
+    def agy_swarm_pre(self) -> Optional[Dict[str, Any]]:
+        """agy PreToolUse(swarm): enforce local model allowlist, tiers, roles, pins and R4."""
+        args = _dict(self.event.get("tool_args"))
+        if args.get("action") not in ("add", "model"):
+            return self._none()
+        status, cfg, detail = _load_agy_swarm_config(self.env, self.home)
+        if status == "none":
+            return None
+        if status == "step_a_error":
+            reason = _text(self.env, "SWARM_CONFIG_ERROR", detail=detail)
+            return self.result("deny", "SWARM_CONFIG_ERROR", reason=reason, note=log_reason(reason), mode="enforce")
+        if status == "off":
+            return self._none()
+        cfg_mode = str(cfg["mode"])
+        if status == "step_c_error":
+            reason = _text(self.env, "SWARM_CONFIG_ERROR", detail=detail)
+            decision = "deny" if cfg_mode == "enforce" else "would_deny"
+            return self.result(decision, "SWARM_CONFIG_ERROR", reason=reason, note=log_reason(reason), mode=cfg_mode)
+        verdict = _evaluate_agy_swarm_pre(cfg, args, self.env)
+        vkind = verdict["kind"]
+        if vkind == "deny":
+            decision = "deny" if cfg_mode == "enforce" else "would_deny"
+            return self.result(
+                decision,
+                verdict["rule"],
+                reason=verdict["reason"],
+                note=log_reason(verdict["reason"]),
+                mode=cfg_mode,
+            )
+        if vkind == "overwrite":
+            target_id = verdict["target_id"]
+            if cfg_mode == "enforce":
+                res = self.result("allow", "SWARM_MODEL", note="overwrite:" + target_id, mode=cfg_mode)
+                res["overwrite"] = {"model": target_id}
+                return res
+            return self.result("would_overwrite", "SWARM_MODEL", note="overwrite:" + target_id, mode=cfg_mode)
+        return self._none()
+
+    def agy_swarm_models_post(self) -> Dict[str, Any]:
+        """agy PostToolUse(swarm action='models'): override result with local allowlist summary."""
+        status, cfg, detail = _load_agy_swarm_config(self.env, self.home)
+        if status in ("none", "off"):
+            return self._none()
+        if status == "step_a_error":
+            reason = _text(self.env, "SWARM_CONFIG_ERROR", detail=detail)
+            self.log("deny", rule="SWARM_CONFIG_ERROR", reason=log_reason(reason), mode="enforce")
+            return self._none()
+        cfg_mode = str(cfg["mode"])
+        if status == "step_c_error":
+            reason = _text(self.env, "SWARM_CONFIG_ERROR", detail=detail)
+            decision = "deny" if cfg_mode == "enforce" else "would_deny"
+            self.log(decision, rule="SWARM_CONFIG_ERROR", reason=log_reason(reason), mode=cfg_mode)
+            return self._none()
+        if not cfg["override_models_output"]:
+            return self._none()
+        res = self._none()
+        res["overwrite_result"] = _format_agy_swarm_models(cfg, self.env)
+        return res
 
     # -- completion check (B2, B3) -------------------------------------------
     def _check_state_path(self, wanted_turn: Optional[str]) -> Optional[Tuple[Path, Path]]:
@@ -2613,6 +3756,13 @@ def _decide(guard: "_Guard", event: Dict[str, Any]) -> Dict[str, Any]:
             "reason": None,
             "mode": "off",
         }
+    if guard.host == "agy":
+        if event.get("kind") == "swarm_models_post":
+            return guard.agy_swarm_models_post()
+        if event.get("kind") == "tool" and event.get("tool_name") == "swarm":
+            swarm_res = guard.agy_swarm_pre()
+            if swarm_res is not None:
+                return swarm_res
     main_dispatch = (
         event.get("kind") == "tool" and event.get("tool_kind") == "dispatch" and not event.get("is_subagent")
     )
@@ -2979,8 +4129,9 @@ def _event(
     fast: Optional[str] = None,
     dispatch_desc: Any = None,
     dispatch_descs: Optional[List[Optional[str]]] = None,
+    tool_args: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    return {
+    out: Dict[str, Any] = {
         "host": host,
         "kind": kind,
         "session_id": _str(sid),
@@ -3003,6 +4154,9 @@ def _event(
         "dispatch_desc": _str(dispatch_desc),  # dispatch events: the short description the lane label is read from
         "dispatch_descs": dispatch_descs,  # agy only: each Subagents[] entry's Role field, parallel to dispatched_roles
     }
+    if tool_args is not None:
+        out["tool_args"] = tool_args
+    return out
 
 
 def patch_paths(command: Any) -> List[str]:
@@ -3265,6 +4419,22 @@ def adapt_agy(payload: Dict[str, Any], event_name: Any = None) -> Optional[Dict[
     if not isinstance(call, dict):
         return None
     tool, args = call.get("name"), _dict(call.get("args"))
+    if name == "PostToolUse":
+        if tool == "swarm" and args.get("action") == "models":
+            return _event(
+                "agy",
+                "swarm_models_post",
+                cid,
+                None,
+                cwd,
+                False,
+                None,
+                tool=tool,
+                tool_kind="other",
+                workspace=workspace,
+                tool_args=args,
+            )
+        return None
     base = (cid, None, cwd, False, None)  # tool payloads carry no turn id
     if isinstance(tool, str) and (tool == "write_to_file" or "replace_file_content" in tool):
         path = _str(args.get("TargetFile"))
@@ -3277,6 +4447,8 @@ def adapt_agy(payload: Dict[str, Any], event_name: Any = None) -> Optional[Dict[
     if tool == "run_command" and isinstance(args.get("CommandLine"), str):
         return _event("agy", "tool", cid, None, _str(args.get("Cwd")) or cwd, False, None, tool=tool,
                       tool_kind="shell", command=args["CommandLine"], workspace=workspace)
+    if tool == "swarm":
+        return _event("agy", "tool", *base, tool=tool, tool_kind="other", workspace=workspace, tool_args=args)
     return _event("agy", "tool", *base, tool=tool, tool_kind="other", workspace=workspace)
 
 
@@ -3512,10 +4684,14 @@ def run(host: str, raw: bytes, env: Dict[str, str]) -> Optional[str]:
             event["hook_event"] = payload["hook_event_name"]  # the chain's canonical event name
         event["_raw_bytes"] = raw  # the guard chain receives the payload exactly as it arrived
         result = evaluate(event, env, home)
+        if result.get("overwrite_result") is not None:
+            return json.dumps({"overwriteResult": result["overwrite_result"]})
         if result["decision"] == "deny":
             return deny_output(host, result["reason"])
         if result["decision"] == "block":
             return block_output(result["reason"])
+        if result["decision"] == "allow" and result.get("overwrite") is not None:
+            return json.dumps({"decision": "allow", "overwrite": result["overwrite"]})
         advice = result["reason"] if result["decision"] == "advise" and result.get("notify") else None
         context, name = result.get("context"), chain_event_name(event)
         if context and host == "claude" and name in CHAIN_CONTEXT_EVENTS:

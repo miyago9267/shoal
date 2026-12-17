@@ -13,8 +13,8 @@
           UserPromptSubmit，以及 matcher 為 Edit|Write|NotebookEdit|MultiEdit|Agent|Workflow|Bash|Read|Grep|Glob|WebSearch|WebFetch|Skill 的 PreToolUse，
           SubagentStart（3.3.1 起）、Stop（3.4.0 起，完成檢查），以及 matcher 為 Bash 的 PostToolUse（3.6.0 起，確認指令真的執行）；舊設定重跑 --apply 會原地補上，其他 entry 不動
   agy     <home>/config/hooks.json（--home 預設 ~/.gemini）：具名群組 "shoal-dispatch-guard"，
-          PreToolUse（matcher "*"）、SessionStart、PreInvocation 與 Stop；每個 command 結尾帶
-          --event <名稱>（agy 的 payload 不含事件名稱），舊設定重跑 --apply 會原地補上
+          PreToolUse（matcher "*"）、PostToolUse（matcher "swarm"）、SessionStart、PreInvocation 與 Stop；
+          每個 command 結尾帶 --event <名稱>（agy 的 payload 不含事件名稱），舊設定重跑 --apply 會原地補上
   codex   <home>/hooks.json（--home，其次 CODEX_HOME，預設 ~/.codex）：與 install/install.py 的
           shoal-dispatch-guard-v2 projection 逐位元組相同的群組（UserPromptSubmit、SessionEnd（3.8.0 起，供 chain 成員訂閱）、
           Stop（完成檢查，3.4.0 起），以及 matcher ^(apply_patch|spawn_agent|collaborationspawn_agent|Bash)$ 的 PreToolUse，
@@ -274,7 +274,7 @@ def apply_codex(hooks_json: dict[str, Any], command: Optional[str]) -> dict[str,
 
 
 # agy 的 hook payload 不帶事件名稱，所以每個註冊的事件都在 command 後面加 --event <名稱> 告訴 guard
-# （tests/fixtures/agy_guard_event_shapes.json）。這三個事件是 handler 平鋪的陣列；PreToolUse 是 matcher group。
+# （tests/fixtures/agy_guard_event_shapes.json）。前三個事件是 handler 平鋪的陣列；PreToolUse / PostToolUse 是 matcher group。
 AGY_FLAT_EVENTS = ("SessionStart", "PreInvocation", "Stop")
 
 
@@ -302,6 +302,12 @@ def apply_agy(config: dict[str, Any], command: Optional[str]) -> dict[str, Any]:
         f'"{AGY_GROUP}".PreToolUse',
     )
     updates.append(("PreToolUse", tool_groups))
+    post_groups = set_groups(
+        group.get("PostToolUse"),
+        None if command is None else {"matcher": "swarm", "hooks": [_handler(f"{command} --event PostToolUse")]},
+        f'"{AGY_GROUP}".PostToolUse',
+    )
+    updates.append(("PostToolUse", post_groups))
     for event, value in updates:
         if value:
             group[event] = value

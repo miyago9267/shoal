@@ -504,6 +504,9 @@ class AgyTests(Case):
         (tool,) = group["PreToolUse"]
         self.assertEqual(tool["matcher"], "*")
         self.assertEqual(tool["hooks"][0]["command"], PORTABLE_AGY + " --event PreToolUse")
+        (post,) = group["PostToolUse"]
+        self.assertEqual(post["matcher"], "swarm")
+        self.assertEqual(post["hooks"][0]["command"], PORTABLE_AGY + " --event PostToolUse")
         for event in ("SessionStart", "PreInvocation", "Stop"):  # the payload names no event: each registration does
             (flat,) = group[event]
             self.assertEqual(flat["command"], PORTABLE_AGY + " --event " + event)
@@ -536,14 +539,19 @@ class AgyTests(Case):
     def test_foreign_handler_inside_the_named_group_survives(self) -> None:
         mixed = {
             "shoal-dispatch-guard": {
-                "PreInvocation": [{"type": "command", "command": "/mine.sh"}]
+                "PreInvocation": [{"type": "command", "command": "/mine.sh"}],
+                "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/post.sh"}]}],
             }
         }
         path = self.hooks_json(mixed)
         self.assertEqual(self.cli("agy", "--apply")[0], 0)
-        flat = self.load(path)["shoal-dispatch-guard"]["PreInvocation"]
+        group = self.load(path)["shoal-dispatch-guard"]
+        flat = group["PreInvocation"]
         self.assertEqual(flat[0], {"type": "command", "command": "/mine.sh"})
         self.assertEqual(len(flat), 2)
+        self.assertEqual(len(group["PostToolUse"]), 2)
+        self.assertEqual(group["PostToolUse"][0], {"matcher": "Bash", "hooks": [{"type": "command", "command": "/post.sh"}]})
+        self.assertEqual(group["PostToolUse"][1]["matcher"], "swarm")
         self.assertEqual(self.cli("agy", "--uninstall", "--apply")[0], 0)
         self.assertEqual(self.load(path), mixed)
 
