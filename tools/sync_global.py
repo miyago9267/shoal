@@ -226,7 +226,11 @@ def sync_codex_roles(
     """回傳 (updated, added, drift, removed)；removed 是 role 改名後留下的舊名檔案。"""
     agents = home / "agents"
     if not agents.is_dir():
-        return [], [], [], []
+        # 沒有 agents 目錄時，有 config.toml 才視為這台有 codex；補裝跟空目錄一致（只寫 role）
+        if not (home / "config.toml").is_file():
+            return [], [], [], []
+        if ctx.apply:
+            agents.mkdir(parents=True, exist_ok=True)
     listing = (
         git(ctx, "ls-tree", "--name-only", ctx.ref, f"{ROLE_DIR}/").decode().split()
     )
@@ -365,12 +369,6 @@ def sync_codex(ctx: Ctx) -> Result:
     if added:
         parts.append("new roles: " + ", ".join(added))
     drift_note = ("drift: " + ", ".join(drift)) if drift else ""
-    if not (home / "agents").is_dir():
-        # 不替使用者新增 role（R4）：只提示，由使用者決定要不要裝
-        installer = shoal_install.REPO / "install" / "install.py"
-        drift_note = (
-            f"roles not installed; 只裝 role 用 python3 {installer} --roles-only --codex-home {home}"
-        )
     if parts:
         return "updated", "; ".join(parts + ([drift_note] if drift_note else []))
     return "up-to-date", drift_note

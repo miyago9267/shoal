@@ -49,6 +49,8 @@ Miyago 2026-10-14：「我想要把 shoal 系列拆解出來，現在這包太�
   選配可以不裝。
 - **R4**：When 沒有 manifest（既有機器），the installer 與 `sync_global.py` shall
   依實際存在的檔案推出模組，不新增、不移除。
+  - 附註（2026-12-17，Miyago 決定）：codex role 例外。`~/.codex/config.toml` 存在但
+    `~/.codex/agents` 不存在時，`--update` 會補裝 role，行為同空目錄；只寫 role，不動其他檔案與 manifest。
 - **R5**：While manifest 存在，`sync_global.py` shall 只同步 manifest 列出的模組，
   且不補裝未選的模組（包含 `jev_router_missing`）。
 - **R6**：When 使用 `--dry-run` 或 `--list`，the installer shall 不寫入任何檔案，
