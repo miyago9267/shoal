@@ -1,6 +1,6 @@
 name = "executor"
 description = "Implementation requiring local engineering judgment: features, bug fixes, integration, and design-sensitive refactors."
-model = "gpt-6-astra"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 
 developer_instructions = """

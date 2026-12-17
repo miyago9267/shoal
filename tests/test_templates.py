@@ -45,23 +45,23 @@ class NativeTemplateTests(unittest.TestCase):
             executor = tomllib.load(handle)
         self.assertEqual(
             (plan_verifier["model"], plan_verifier["model_reasoning_effort"]),
-            ("gpt-6-sol", "high"),
+            ("gpt-6.3-astra", "high"),
         )
         self.assertEqual(
             (verifier["model"], verifier["model_reasoning_effort"]),
-            ("gpt-6-sol", "high"),
+            ("gpt-6.3-astra", "high"),
         )
         self.assertEqual(
             (security_executor["model"], security_executor["model_reasoning_effort"]),
-            ("gpt-6-sol", "high"),
+            ("gpt-6.3-astra", "high"),
         )
         self.assertEqual(
             (executor["model"], executor["model_reasoning_effort"]),
-            ("gpt-6-astra", "high"),
+            ("gpt-6.2-sol", "high"),
         )
         self.assertEqual(
             (sol_executor["model"], sol_executor["model_reasoning_effort"]),
-            ("gpt-6-sol", "high"),
+            ("gpt-6.3-astra", "high"),
         )
         for path in agents.glob("*.toml"):
             with path.open("rb") as handle:

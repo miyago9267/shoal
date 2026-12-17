@@ -176,9 +176,9 @@ class CatalogTests(unittest.TestCase):
         models = {n: render.resolve_model(n, core, binding) for n in roles}
         self.assertEqual(models["scout"], "gpt-6-luna")
         self.assertEqual(models["applier"], "gpt-6-luna")
-        self.assertEqual(models["executor"], "gpt-6-astra")
-        self.assertEqual(models["plan-critic"], "gpt-6-sol")
-        self.assertEqual(binding["extra_roles"]["sol-executor"]["model"], "gpt-6-sol")
+        self.assertEqual(models["executor"], "gpt-6.2-sol")
+        self.assertEqual(models["plan-critic"], "gpt-6.3-astra")
+        self.assertEqual(binding["extra_roles"]["sol-executor"]["model"], "gpt-6.3-astra")
         self.assertNotIn("Explore", binding.get("extra_roles", {}))
 
     def test_claude_output_does_not_depend_on_fast_vs_standard_split(self) -> None:

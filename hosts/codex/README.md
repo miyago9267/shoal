@@ -104,7 +104,7 @@ shoal sends mechanical work to the existing Luna roles. Start a separate
 session with launch-time overrides:
 
 ```bash
-codex --model gpt-6-astra \
+codex --model gpt-6.3-astra \
   -c model_reasoning_effort="high" \
   -c plan_mode_reasoning_effort="high" \
   -c agents.max_concurrent_threads_per_session=1

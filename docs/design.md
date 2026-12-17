@@ -39,7 +39,7 @@ reports only primary paths and the pending/committed sidecars plus backups for
 replaced targets; it creates none.
 
 An explicit Astra main session is a zero-write, session-only preference. The
-user starts it with `gpt-6-astra`, `high` main and Plan effort, and one optional
+user starts it with `gpt-6.3-astra`, `high` main and Plan effort, and one optional
 child; the default root config is GPT-6 Luna/max with Plan xhigh. Without a
 root override, automatic routing uses the installed Astra `executor` and
 `verifier` roles for design, tool use, interpretation, and judgment, while

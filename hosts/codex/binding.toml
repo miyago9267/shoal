@@ -66,8 +66,8 @@ extensions = "agents-md.extensions.md"
 # 這個 host 可用的模型與其名稱；resolver 只在這裡選（規則見 core/tiers.toml）。
 [models]
 "openai/gpt-6-luna" = "gpt-6-luna"
-"openai/gpt-6-astra" = "gpt-6-astra"
-"openai/gpt-6-sol" = "gpt-6-sol"
+"openai/gpt-6.2-sol" = "gpt-6.2-sol"
+"openai/gpt-6.3-astra" = "gpt-6.3-astra"
 
 # config.snippet.toml 的 root model 與 effort；model 由 tier 解析（寫 model 則為手動指定）。
 [root]
@@ -118,7 +118,8 @@ effort = "low"
 effort = "high"
 
 # codex 專屬 role，不屬於 core；model 明確指定，不經 tier。
+# role 名稱 sol-executor 是歷史沿用（原綁 gpt-6-sol），現在綁 gpt-6.3-astra。
 [extra_roles.sol-executor]
-model = "gpt-6-sol"
+model = "gpt-6.3-astra"
 access = "write"
 effort = "high"

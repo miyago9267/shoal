@@ -5,6 +5,13 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Codex 的 role 模型改用新一代：`core/models.toml` 新增 `gpt-6.2-sol`
+  （capability 3、cost 2）與 `gpt-6.3-astra`（capability 5、cost 3），舊條目保留。
+  codex binding 的可用模型改為 luna、6.2-sol、6.3-astra，解出來
+  scout、applier、watcher 是 luna，executor 是 6.2-sol，verifier、security-*、
+  researcher、plan-critic 是 6.3-astra；`sol-executor` 名稱沿用，模型改 6.3-astra。
+  autoroute gate 的 route 快照與 plan review 證據檢查、orchestration policy 與
+  文件裡的模型名同步更新。`hosts/codex/VERSION` 升為 3.13.5-beta。
 - Claude orchestration policy 加路由表（codex-agy-routing R5）：有明確 done check
   的有界實作交 `codex`（在 worktree 產 diff，由 Claude role 檢查後套用）；
   唯讀審查、研究、長檔摘要交 `neon`；整合與需判斷的工作交 `executor`。

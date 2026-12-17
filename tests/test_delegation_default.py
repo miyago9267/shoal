@@ -121,7 +121,7 @@ class OtherHostsRoleTests(unittest.TestCase):
         self.assertIn("Never edit files", watcher["developer_instructions"])
         self.assertEqual((researcher["sandbox_mode"], researcher["web_search"]), ("read-only", "live"))
         self.assertEqual((watcher["model_reasoning_effort"], researcher["model_reasoning_effort"]), ("low", "high"))
-        self.assertEqual((watcher["model"], researcher["model"]), ("gpt-6-luna", "gpt-6-sol"))
+        self.assertEqual((watcher["model"], researcher["model"]), ("gpt-6-luna", "gpt-6.3-astra"))
 
     def test_grok_capability_modes(self) -> None:
         roles = {r: tomllib.loads(self.files["grok"][f"roles/{r}.toml"].decode("utf-8")) for r in NEW_ROLES}
