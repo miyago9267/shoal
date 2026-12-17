@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "install"))
@@ -142,7 +143,10 @@ class PolicySymlinkHintTests(unittest.TestCase):
             (root / "dot.md").write_text("# policy\n")
             os.symlink(root / "dot.md", home / "AGENTS.md")
             err = io.StringIO()
-            with contextlib.redirect_stderr(err):
+            real = installer.install
+            with contextlib.redirect_stderr(err), mock.patch.object(
+                installer, "install", lambda **kw: real(**{**kw, "check_codex": False})
+            ):
                 code = installer.main(["--codex-home", str(home), "--dry-run"])
         self.assertEqual(code, 2)
         text = err.getvalue()
