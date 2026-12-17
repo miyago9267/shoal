@@ -289,14 +289,24 @@ class CodexTests(Base):
         self.assertIn("jev router reinstall", lines[0])
         self.assertEqual(self.jev_calls(), [])
 
-    def test_codex_home_without_roles_prints_install_hint(self) -> None:
+    def test_missing_agents_dir_with_config_installs_roles(self) -> None:
         shutil.rmtree(self.agents)
         (self.codex / "config.toml").write_text("")
+        dry = self.codex_sync()[0]
+        self.assertIn("new roles:", dry)
+        self.assertNotIn("roles not installed", dry)
+        self.assertFalse(self.agents.exists())  # dry run 不寫
         line = self.codex_sync("--apply")[0]
-        self.assertIn("roles not installed", line)
-        self.assertIn("--roles-only", line)
-        self.assertIn(str(self.codex), line)
-        self.assertFalse(self.agents.exists())  # --update 不新增 role，只提示
+        self.assertIn("new roles:", line)
+        self.assertTrue(any(self.agents.glob("*.toml")))
+        self.assertEqual(self.codex_sync()[0], "codex: up-to-date")
+
+    def test_missing_agents_dir_without_config_installs_nothing(self) -> None:
+        shutil.rmtree(self.agents)
+        line = self.codex_sync("--apply")[0]
+        self.assertNotIn("new roles", line)
+        self.assertNotIn("roles not installed", line)
+        self.assertFalse(self.agents.exists())
 
     def test_missing_codex_home_is_skipped(self) -> None:
         shutil.rmtree(self.codex)
