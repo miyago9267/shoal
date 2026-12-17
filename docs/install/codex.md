@@ -57,8 +57,8 @@ inspecting the home.
 
 ## Optional Astra main-session mode
 
-The installer keeps the default root Luna/Plan and Sol review policy. The
-automatic route may use the installed strong `executor`/`verifier` bindings.
+The installer keeps the default root Luna/Plan policy. The automatic route
+may use the installed Sol `executor` and the Astra judgment roles.
 To opt into Astra for the root session itself, start Codex with launch-time
 overrides instead of editing `config.toml`. `<strong-model>` is the model your
 Codex binding resolves for the strong tier; see
@@ -73,7 +73,7 @@ codex --model <strong-model> \
 
 This activation is zero-write and session-only. The prompt keeps Astra on
 synthesis, planning, and difficult judgment; delegates mechanical work to
-Luna; and preserves `plan-critic` on Sol/high plus all approval and security
+Luna; and preserves `plan-critic` on Astra/high plus all approval and security
 gates. `max_tool_calls=12` and `max_wall_seconds=300` are advisory limits, not
 a provider-enforced quota. An invalid override or unavailable Astra model must
 fail closed before task work; start a new session without the flags to return

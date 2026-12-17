@@ -26,9 +26,9 @@ into adjacent cleanup unless correctness or safety requires it.
 
 Before the first tool action, route one-command/one-action work to
 `applier`. Route normal design, tool choice, interpretation,
-and bounded implementation to Sol `sol-executor`; reserve `executor` for deep
-judgment. An unexpected cheap result escalates once to `sol-executor`, then to
-`executor` only when Sol reports a genuine deep boundary.
+and bounded implementation to Sol `executor`; reserve `sol-executor` for deep
+judgment. An unexpected cheap result escalates once to `executor`, then
+to `sol-executor` only when Sol reports a genuine deep boundary.
 
 ## Role routing
 
@@ -37,11 +37,11 @@ work:
 
 - `scout`: read-only repository reconnaissance on an exclusive surface.
 - `plan-critic`: challenge a material Plan before approval.
-- `sol-executor`: bounded implementation using normal engineering judgment.
-- `executor`: bounded implementation requiring local judgment.
+- `sol-executor`: bounded implementation at a deep boundary (historical name; Astra).
+- `executor`: bounded implementation requiring local judgment (Sol).
 - `applier`: fully specified mechanical repetition with exclusive ownership.
 - `applier` and `scout` are baseline-only Luna roles; never pass an Astra
-  override. Route normal work to `sol-executor`; deep work goes to `executor`
+  override. Route normal work to `executor`; deep work goes to `sol-executor`
   or `verifier`.
 
 Keep verification risk-proportionate: one targeted primary acceptance check

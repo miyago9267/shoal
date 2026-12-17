@@ -75,7 +75,7 @@
   <rect x="280" y="434" width="83" height="26" rx="13" class="blue"/><text x="291" y="452" class="pill">standard</text>
   <text x="398" y="452" class="small fg">write</text>
   <text x="558" y="452" class="cell fg">sonnet</text>
-  <text x="718" y="452" class="cell fg">gpt-6-astra</text>
+  <text x="718" y="452" class="cell fg">gpt-6.2-sol</text>
   <text x="878" y="452" class="cell fg">gemini-pro</text>
   <text x="1038" y="452" class="cell fg">gpt-5.6-luna</text>
   <text x="1258" y="452" class="cell muted">inherit</text>
@@ -84,7 +84,7 @@
   <rect x="280" y="490" width="83" height="26" rx="13" class="purple"/><text x="291" y="508" class="pill">frontier</text>
   <text x="398" y="508" class="small fg">read-only</text>
   <text x="558" y="508" class="cell fg">fable</text>
-  <text x="718" y="508" class="cell fg">gpt-6-sol</text>
+  <text x="718" y="508" class="cell fg">gpt-6.3-astra</text>
   <text x="878" y="508" class="cell fg">gemini-pro</text>
   <text x="1038" y="508" class="cell muted">—</text>
   <text x="1258" y="508" class="cell muted">inherit</text>
@@ -93,7 +93,7 @@
   <rect x="280" y="546" width="68" height="26" rx="13" class="amber"/><text x="291" y="564" class="pill">strong</text>
   <text x="398" y="564" class="small fg">verify</text>
   <text x="558" y="564" class="cell fg">opus</text>
-  <text x="718" y="564" class="cell fg">gpt-6-sol</text>
+  <text x="718" y="564" class="cell fg">gpt-6.3-astra</text>
   <text x="878" y="564" class="cell fg">gemini-pro</text>
   <text x="1038" y="564" class="cell fg">gpt-5.6-sol</text>
   <text x="1258" y="564" class="cell muted">inherit</text>
@@ -103,7 +103,7 @@
   <rect x="280" y="602" width="68" height="26" rx="13" class="amber"/><text x="291" y="620" class="pill">strong</text>
   <text x="398" y="620" class="small fg">read-only + web</text>
   <text x="558" y="620" class="cell fg">opus</text>
-  <text x="718" y="620" class="cell fg">gpt-6-sol</text>
+  <text x="718" y="620" class="cell fg">gpt-6.3-astra</text>
   <text x="878" y="620" class="cell fg">gemini-pro</text>
   <text x="1038" y="620" class="cell fg">gpt-5.6-sol</text>
   <text x="1258" y="620" class="cell muted">inherit</text>
@@ -113,7 +113,7 @@
   <rect x="280" y="658" width="68" height="26" rx="13" class="amber"/><text x="291" y="676" class="pill">strong</text>
   <text x="398" y="676" class="small fg">write</text>
   <text x="558" y="676" class="cell fg">opus</text>
-  <text x="718" y="676" class="cell fg">gpt-6-sol</text>
+  <text x="718" y="676" class="cell fg">gpt-6.3-astra</text>
   <text x="878" y="676" class="cell fg">gemini-pro</text>
   <text x="1038" y="676" class="cell fg">gpt-5.6-sol</text>
   <text x="1258" y="676" class="cell muted">inherit</text>
@@ -131,6 +131,6 @@
   <text x="734" y="758" class="section amber">表格說明</text>
   <text x="734" y="786" class="small fg">— ：該 host 沒有提供這個 role</text>
   <text x="734" y="812" class="small fg">inherit：Grok Build 不介入選模，只輸出權限欄位</text>
-  <text x="734" y="836" class="tiny muted">另有手動指定：Claude Explore → haiku、Codex sol-executor → gpt-6-sol</text>
+  <text x="734" y="836" class="tiny muted">另有手動指定：Claude Explore → haiku、Codex sol-executor → gpt-6.3-astra</text>
   <text x="48" y="878" class="tiny muted">資料來源：python3 tools/render.py --host &lt;host&gt; --explain（shoal v1.2.0）</text>
 </svg>

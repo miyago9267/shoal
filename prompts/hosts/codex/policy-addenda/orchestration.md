@@ -9,8 +9,8 @@ shoal supplements them and does not replace their precedence boundary.
 | `plan-critic` | Pre-approval Plan challenge; `READY` or `REVISE` |
 | `security-reviewer` | Pre-approval read-only security evidence |
 | `applier` | Fully specified mechanical implementation |
-| `sol-executor` | Bounded implementation using normal engineering judgment |
-| `executor` | Bounded implementation requiring local judgment |
+| `sol-executor` | Bounded implementation at a deep judgment boundary (historical name; runs on Astra) |
+| `executor` | Bounded implementation requiring local judgment (everyday coding on Sol) |
 | `verifier` | Calibrated completed-work falsification; `CONFIRMED`, `REFUTED`, or `INCONCLUSIVE` |
 | `security-executor` | Approved security-sensitive implementation |
 | `watcher` | Long-running command or CI run followed to a terminal state; reports exit status and deciding output |
@@ -49,12 +49,16 @@ For low-risk, local, reversible work, use one targeted acceptance check in the
 main session and do not add an independent verifier.
 
 <!-- addendum: codex-bootstrap-tuning at=after:main-session-owns join=paragraph -->
-- Route by capability: atomic, routine, and ordinary tools stay on cheap Luna;
-  normal design, tool choice, interpretation, QA, and bounded multi-step work
-  use Sol; reserve `executor` Astra for deep architecture or conflicting evidence.
+- Route by capability: atomic, routine, and ordinary tools stay on cheap Luna
+  (`scout`, `applier`, `watcher`); normal design, tool choice, interpretation,
+  and bounded implementation go to `executor` on Sol, the fast everyday coding
+  model, chosen for cost and speed; judgment and gate roles (`verifier`,
+  `plan-critic`, `security-reviewer`, `security-executor`, `researcher`) run on
+  Astra, the most capable model; reserve `sol-executor` (Astra) for deep
+  architecture or conflicting evidence.
 - `applier` and `scout` are baseline-only: keep their installed Luna
-  bindings, never request Astra, and route normal work to `sol-executor` or
-  deep work to `executor`/`verifier` instead of upgrading the child in place.
+  bindings, never request Astra, and route normal work to `executor` or
+  deep work to `sol-executor`/`verifier` instead of upgrading the child in place.
 - When the user explicitly starts the main session with Astra, use the
   `astra-thinking` contract: keep named inputs, make one sufficient pass, and
   stop when acceptance evidence is sufficient. Delegate mechanical or
@@ -64,8 +68,8 @@ main session and do not add an independent verifier.
   session-scoped and never switch the main model because a task is difficult.
 - An invalid override or unavailable Astra model is a fail-closed activation
   error before task work. Start a new no-flags session to use the normal
-  Luna/Sol policy.
-- Use GPT-6 role bindings, including `plan-critic` on Sol/high; preserve
+  Luna root policy.
+- Use the installed role bindings, including `plan-critic` on Astra/high; preserve
   approval, security, and release gates.
 
 <!-- addendum: codex-model-routing at=after:main-session-owns join=paragraph -->
@@ -76,14 +80,14 @@ that the task needs "more thinking". The installed role TOMLs remain the
 production binding until a matched cohort passes its quality floor; a candidate
 projection never bypasses typed dispatch or host approval.
 
-| Work surface | Default candidate | Conditional Astra candidate |
+| Work surface | Role binding | Rule |
 |---|---|---|
-| Atomic one-command/one-action work | `applier` Luna binding | Never Astra |
-| Pure Plan or semantic judgment | Sol where the existing contract requires it | Do not replace `plan-critic` |
-| Security review with cross-file or cross-system evidence | Current reviewer binding | `security-reviewer` at Astra `high`, read-only |
-| Routine design, ordinary tools, bounded multi-step, or uncertainty | `applier` Luna binding | Keep on the cheap guarded path |
-| Normal design, tool choice, interpretation, QA, or bounded implementation | `sol-executor` / `verifier` GPT-6 Sol binding | Use GPT-6 Sol as the capable middle tier |
-| Deep architecture, cross-system trade-offs, conflicting evidence, or advanced tool orchestration | `executor` Astra binding | Use Astra only at the rare deep tier |
+| Atomic one-command/one-action work | `applier` Luna | Never Astra |
+| Routine design, ordinary tools, bounded multi-step, or uncertainty | `applier` / `scout` Luna | Keep on the cheap guarded path |
+| Normal design, tool choice, interpretation, or bounded implementation | `executor` Sol | Sol is the fast everyday coding model; chosen for cost and speed |
+| Plan challenge, QA, or research | `plan-critic`, `verifier`, `researcher` Astra | Judgment and gate roles use the most capable model |
+| Security review or approved security work | `security-reviewer`, `security-executor` Astra | Read-only for review; unchanged approval gates |
+| Deep architecture, cross-system trade-offs, conflicting evidence, or advanced tool orchestration | `sol-executor` Astra | Rare deep tier; the name is historical |
 | Fingerprinted disagreement between two verdicts | Existing adjudication path | One Astra `high` adjudication, then stop |
 
 #### Explicit Astra main-session mode
@@ -106,23 +110,27 @@ sufficient pass, minimal research, and a stop at acceptance evidence. Treat
 provider-enforced quota. The one-child cap is the only native concurrency
 guard in this mode.
 
-Use `sol-executor` and `verifier` GPT-6 Sol bindings for normal design, tool choice,
-interpretation, QA, and bounded implementation. Use the installed `executor`
-Astra binding only for deep architecture, cross-system trade-offs, conflicting
-evidence, advanced tool orchestration, or one bounded Sol-path escalation.
-Keep atomic, routine, and guarded work on Luna roles. `applier` and
-`scout` remain baseline-only, and `plan-critic` uses `gpt-6.3-astra@high`;
-required approval, security, release, and fresh-verifier gates remain
+Use the installed `executor` (`gpt-6.2-sol`) for normal design, tool choice,
+interpretation, and bounded implementation: Sol is the fast, everyday coding
+model, so it carries most implementation at lower cost and latency. Use
+`verifier`, `plan-critic`, `security-reviewer`, `security-executor`, and
+`researcher` (`gpt-6.3-astra`, the most capable model) because those roles
+judge and gate. Use `sol-executor` (historical name; it runs `gpt-6.3-astra`)
+only for deep architecture, cross-system trade-offs, conflicting evidence,
+advanced tool orchestration, or one bounded escalation from `executor`.
+Keep atomic, routine, and guarded work on Luna roles (`scout`, `applier`,
+`watcher`). `applier` and `scout` remain baseline-only, and `plan-critic`
+uses `gpt-6.3-astra@high`; required approval, security, release, and fresh-verifier gates remain
 unchanged. Automatic typed escalation never switches the root model in place.
 
 If Astra is unavailable or an override is invalid, fail closed before task
 work or an Astra dispatch receipt. Recovery requires a separately started
-no-flags session, which returns to the normal Luna/Sol policy.
+no-flags session, which returns to the normal Luna root policy.
 
 `applier` and `scout` are baseline-only roles. Keep their installed Luna
 bindings and never request Astra for them, regardless of tool count, complexity,
 or horizon labels. If the work exceeds a mechanical or reconnaissance boundary,
-  route normal work to `sol-executor`; deep work to `executor`/`verifier`.
+  route normal work to `executor`; deep work to `sol-executor`/`verifier`.
 
 Before dispatch, record only the redacted routing context: `model_candidate`,
 `model_snapshot`, `complexity`, `escalation_reason`, `permission_profile`, and a
@@ -145,14 +153,14 @@ surface, time saved, and permission profile justify it.
 <!-- addendum: codex-first-action-routing at=after:main-session-owns join=paragraph -->
 Before the first tool action, route one-command/one-action work to
 `applier`. Route normal design, tool choice, interpretation,
-and bounded implementation to Sol `sol-executor`; reserve `executor` for deep
-judgment. An unexpected cheap result escalates once to `sol-executor`, then to
-`executor` only when Sol reports a genuine deep boundary.
+and bounded implementation to Sol `executor`; reserve `sol-executor` (Astra)
+for deep judgment. An unexpected cheap result escalates once to `executor`, then
+to `sol-executor` only when Sol reports a genuine deep boundary.
 
 <!-- addendum: codex-skill-role-notes at=after:main-session-owns join=paragraph -->
-- `sol-executor`: bounded implementation using normal engineering judgment.
+- `sol-executor`: bounded implementation at a deep judgment boundary; the name is historical and it runs on Astra.
 - `applier` and `scout` are baseline-only Luna roles; never pass an Astra
-  override. Route normal work to `sol-executor`; deep work goes to `executor`
+  override. Route normal work to `executor`; deep work goes to `sol-executor`
   or `verifier`.
 
 <!-- addendum: codex-role-install at=after:main-session-owns join=paragraph -->
@@ -165,7 +173,7 @@ preserved; a customized same-name shoal role requires explicit per-role
 replacement approval.
 
 <!-- addendum: codex-execution-tiers at=after:execution-gate join=paragraph -->
-- Send an approved, bounded implementation requiring judgment to `sol-executor` or `executor` when the deep boundary is evidenced.
+- Send an approved, bounded implementation requiring judgment to `executor`, or to `sol-executor` when the deep boundary is evidenced.
 
 <!-- addendum: codex-mcp-elicitation-ask at=after:ask-mode join=paragraph -->
 An independently configured MCP elicitation bridge may be used as an optional structured transport for the same checkpoint; it does not change the checkpoint contract.

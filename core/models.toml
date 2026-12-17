@@ -33,16 +33,6 @@ vendor = "openai"
 capability = 2
 cost = 1
 
-[models."openai/gpt-6-astra"]
-vendor = "openai"
-capability = 3
-cost = 2
-
-[models."openai/gpt-6-sol"]
-vendor = "openai"
-capability = 5
-cost = 4
-
 [models."openai/gpt-6.2-sol"]
 vendor = "openai"
 capability = 3

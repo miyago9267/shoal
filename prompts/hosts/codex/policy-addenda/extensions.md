@@ -44,8 +44,8 @@ The pause remains in force through status or explanation requests until the user
 
 <!-- addendum: codex-strict-adjudication at=after:review-intent-strict join=paragraph -->
 - `strict` requests the complete primary review/test path. It permits one
-  Luna baseline plus one Sol adjudicator only after a fingerprinted semantic
-  disagreement; strict does not mean always-Sol.
+  Luna baseline plus one Astra adjudicator only after a fingerprinted semantic
+  disagreement; strict does not mean always-Astra.
 
 <!-- addendum: codex-auto-review-signal at=after:review-intent-turn-scoped join=paragraph -->
 Shoal may emit a redacted, versioned advisory signal for `codex-auto-review`, but that scheduler owns optional child creation. A missing consumer never weakens mandatory controls.

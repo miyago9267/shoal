@@ -1,5 +1,5 @@
 name = "sol-executor"
-description = "Bounded implementation requiring normal engineering judgment: routine features, bug fixes, integration, and ordinary tool-assisted changes."
+description = "Bounded implementation at a deep judgment boundary: architecture-sensitive features, conflicting evidence, and advanced tool orchestration. The name is historical; it runs on Astra, while everyday implementation goes to `executor` on Sol."
 model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 
