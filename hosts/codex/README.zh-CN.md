@@ -46,7 +46,7 @@ Intent routing 决定交互形状；上游 Nanako0129/pilotfish 的 role system 
 | `plan-critic` | 在 approval 前挑战 material Plan。 |
 | `executor` | 需要 engineering judgment 的有界实现。 |
 | `applier` | 已完整规格化的 mechanical implementation。 |
-| `sol-executor` | 使用一般 engineering judgment 的有界实现。 |
+| `sol-executor` | 处于深层判断边界的有界实现；名称是历史沿用，实际跑 Astra。 |
 | `security-reviewer` | approval 前的 read-only security evidence。 |
 | `security-executor` | 已批准的 security-sensitive implementation。 |
 | `verifier` | 使用 fresh context 验证 outcome 或 direction checkpoint。 |
@@ -75,8 +75,10 @@ artifact task 作为 native-rollout proxy：
   alt="每个候选者的中位 wall time" width="720">
 
 既有 v6 benchmark 早于 GPT-6 role binding，不代表 GPT-6 的质量或延迟比较结果。
-当前 policy 让 Luna 处理 atomic／mechanical 工作，Sol 处理一般判断、设计与 QA，
-只有深层架构或冲突证据才使用 Astra。root session 不会自动切换模型。这是 routing
+当前 policy 让 Luna（`scout`、`applier`、`watcher`）处理 atomic／mechanical 工作，
+Sol（`executor`）负责日常实现，因为快又省；判断与把关的角色（`verifier`、`plan-critic`、
+`security-reviewer`、`security-executor`、`researcher`、`sol-executor`）用最强的 Astra，
+深层架构或冲突证据也交给它。root session 不会自动切换模型。这是 routing
 decision，不是通用的 intelligence ranking。历史 benchmark 与 bar charts 请查看
 [usage-routing benchmark](../../docs/benchmarks/usage-routing-v1/README.md)。
 
@@ -96,11 +98,11 @@ codex --model <strong-model> \
 ```
 
 `astra-thinking` 让 Astra 负责 synthesis、planning 与难判断；mechanical 和
-重复工作交给 Luna；一般判断与验证使用 Sol，只有 deep boundary 才使用 Astra。
+重复工作交给 Luna；一般实现使用 Sol `executor`，验证与 deep boundary 使用 Astra。
 `max_tool_calls=12` 与 `max_wall_seconds=300` 是 advisory
 限制，不是 provider quota；既有 approval 与
 security gates 不变。Astra 不可用或 override 无效时会在 task work 前
-fail-closed；移除 flags 后另开新 session 即回到正常 Luna/Sol policy。
+fail-closed；移除 flags 后另开新 session 即回到正常 Luna policy。
 
 ## 实验效果
 

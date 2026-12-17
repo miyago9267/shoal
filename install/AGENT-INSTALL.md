@@ -328,7 +328,7 @@ child activity, and child `turn_context.model` and `turn_context.effort`.
 For `--autoroute` only, the verifier also accepts `session_metadata` correlation
 when no spawn/activity transport evidence exists. The metadata path requires
 exactly one GPT-6 Luna/max root and one directly linked `plan-critic` child at
-GPT-6 Sol/high; any mixed, orphaned, duplicate, or malformed evidence fails closed.
+GPT-6.3 Astra/high; any mixed, orphaned, duplicate, or malformed evidence fails closed.
 The probe waits once for that child so `codex exec` does not abort it while
 evidence is being written. Receipts normalize effort to `reasoning_effort`,
 hash raw runtime IDs, and record `correlation_mode`. Namespace is not native

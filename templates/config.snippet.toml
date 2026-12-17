@@ -20,4 +20,4 @@ default_mode_request_user_input = true
 #   -c agents.max_concurrent_threads_per_session=1
 # The 12-call / 300-second Astra budget in the prompt is advisory, not a
 # provider-enforced quota. Remove the overrides and start a new session to use
-# the normal Luna/Sol policy.
+# the normal Luna root policy.

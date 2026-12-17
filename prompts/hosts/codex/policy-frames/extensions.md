@@ -1,5 +1,5 @@
 <!-- shoal-codex:begin -->
-<!-- shoal-codex v3.13.5-beta -->
+<!-- shoal-codex v3.13.6-beta -->
 <!-- markdownlint-disable-next-line MD041 -->
 ### Workflow extensions
 

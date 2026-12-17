@@ -57,9 +57,9 @@ The eight installed roles are:
 | --- | --- |
 | `scout` | Read-only repository reconnaissance. |
 | `plan-critic` | Pre-approval challenge of a material Plan. |
-| `executor` | Bounded implementation requiring engineering judgment. |
+| `executor` | Bounded implementation requiring engineering judgment; runs on Sol. |
 | `applier` | Fully specified mechanical implementation. |
-| `sol-executor` | Bounded implementation using ordinary engineering judgment. |
+| `sol-executor` | Bounded implementation at a deep judgment boundary; the name is historical and it runs on Astra. |
 | `security-reviewer` | Read-only security evidence before approval. |
 | `security-executor` | Approved security-sensitive implementation. |
 | `verifier` | Fresh-context outcome or direction-checkpoint verification. |
@@ -90,8 +90,11 @@ benchmark used a fixed artifact task as a native-rollout proxy:
 
 The archived v6 benchmark predates the GPT-6 role bindings and is not a
 comparative quality or latency result for GPT-6. The current policy uses Luna
-for atomic and mechanical work, Sol for routine judgment, design, and QA, and
-Astra only for deep architecture or conflicting evidence. The root session
+(`scout`, `applier`, `watcher`) for atomic and mechanical work, Sol (`executor`)
+for everyday implementation because it is fast and cheaper to run, and Astra
+(`verifier`, `plan-critic`, `security-reviewer`, `security-executor`,
+`researcher`, `sol-executor`) for judgment, gates, and deep architecture or
+conflicting evidence. The root session
 does not switch models automatically. This is a routing decision, not a
 general intelligence ranking. The historical benchmark and charts are in the
 [usage-routing benchmark](../../docs/benchmarks/usage-routing-v1/README.md).
@@ -111,13 +114,13 @@ codex --model gpt-6.3-astra \
 ```
 
 The overrides are zero-write and session-only; the installed root Luna/Plan,
-Sol review config, roles, hooks, and approval boundaries remain unchanged. The
+roles, hooks, and approval boundaries remain unchanged. The
 prompt recommends named inputs, one sufficient pass, and stopping at
 acceptance evidence. Its
 `max_tool_calls=12` and `max_wall_seconds=300` limits are advisory, not a
 provider-enforced quota. `applier` and `scout` stay on Luna, normal
-judgment and verification use Sol, and `executor` uses Astra only at the deep
-boundary. If Astra is unavailable or an override is
+implementation uses Sol `executor`, and verification and deep work use Astra
+(`verifier`, `sol-executor`). If Astra is unavailable or an override is
 invalid, activation fails closed before task work; start a new session without
 the flags to return to the normal policy.
 

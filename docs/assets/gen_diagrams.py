@@ -88,7 +88,7 @@ C = {
  rt_role='角色', rt_roles=[('scout','查找'),('applier','小而有界的快速修改'),('executor','需要判斷的實作'),('verifier','驗證結果'),('researcher','查外部資料'),('plan-critic','審計畫')],
  rt_inh=['沿用你自己','設定的主模型','（inherit）'], rt_lg=['便宜','中階','最強'],
  rt_foot='模型從各工具的可用清單選出；Grok Build 沿用你自己的設定',
- rt_desc='矩陣列出 scout、applier、executor、verifier、researcher、plan-critic 六個角色在五個工具上實際使用的模型。Claude Code：haiku、haiku、sonnet、opus、opus、fable。Codex CLI：gpt-6-luna、gpt-6-luna、gpt-6-astra、gpt-6-sol、gpt-6-sol、gpt-6-sol。Gemini / agy：flash、flash、pro、pro、pro、pro。OpenCode：deepseek-v4-flash、deepseek-v4-flash、gpt-5.6-luna、gpt-5.6-sol、gpt-5.6-sol、gpt-5.6-sol。Grok Build 沿用你自己設定的主模型。',
+ rt_desc='矩陣列出 scout、applier、executor、verifier、researcher、plan-critic 六個角色在五個工具上實際使用的模型。Claude Code：haiku、haiku、sonnet、opus、opus、fable。Codex CLI：gpt-6-luna、gpt-6-luna、gpt-6.2-sol、gpt-6.3-astra、gpt-6.3-astra、gpt-6.3-astra。Gemini / agy：flash、flash、pro、pro、pro、pro。OpenCode：deepseek-v4-flash、deepseek-v4-flash、gpt-5.6-luna、gpt-5.6-sol、gpt-5.6-sol、gpt-5.6-sol。Grok Build 沿用你自己設定的主模型。',
  or_t='一個需求怎麼走完', or_s='主 session 負責判斷與整合，角色只做被派的那一段',
  or_req='你的需求', or_main='主 session', or_maind='讀、判斷、整合',
  or_fast='快速路徑', or_fastt='多數工作', or_rig='嚴謹路徑', or_rigt='有風險才走',
@@ -116,7 +116,7 @@ C = {
  rt_role='角色', rt_roles=[('scout','查找'),('applier','小而有界的快速修改'),('executor','需要判断的实现'),('verifier','验证结果'),('researcher','查外部资料'),('plan-critic','审计划')],
  rt_inh=['沿用你自己','设置的主模型','（inherit）'], rt_lg=['便宜','中档','最强'],
  rt_foot='模型从各工具的可用列表选出；Grok Build 沿用你自己的设置',
- rt_desc='矩阵列出 scout、applier、executor、verifier、researcher、plan-critic 六个角色在五个工具上实际使用的模型。Claude Code：haiku、haiku、sonnet、opus、opus、fable。Codex CLI：gpt-6-luna、gpt-6-luna、gpt-6-astra、gpt-6-sol、gpt-6-sol、gpt-6-sol。Gemini / agy：flash、flash、pro、pro、pro、pro。OpenCode：deepseek-v4-flash、deepseek-v4-flash、gpt-5.6-luna、gpt-5.6-sol、gpt-5.6-sol、gpt-5.6-sol。Grok Build 沿用你自己设置的主模型。',
+ rt_desc='矩阵列出 scout、applier、executor、verifier、researcher、plan-critic 六个角色在五个工具上实际使用的模型。Claude Code：haiku、haiku、sonnet、opus、opus、fable。Codex CLI：gpt-6-luna、gpt-6-luna、gpt-6.2-sol、gpt-6.3-astra、gpt-6.3-astra、gpt-6.3-astra。Gemini / agy：flash、flash、pro、pro、pro、pro。OpenCode：deepseek-v4-flash、deepseek-v4-flash、gpt-5.6-luna、gpt-5.6-sol、gpt-5.6-sol、gpt-5.6-sol。Grok Build 沿用你自己设置的主模型。',
  or_t='一个需求怎么走完', or_s='主 session 负责判断与整合，角色只做被派的那一段',
  or_req='你的需求', or_main='主 session', or_maind='读、判断、整合',
  or_fast='快速路径', or_fastt='多数工作', or_rig='严谨路径', or_rigt='有风险才走',
@@ -144,7 +144,7 @@ C = {
  rt_role='Role', rt_roles=[('scout','lookups'),('applier','small, bounded'),('executor','needs judgment'),('verifier','checks the result'),('researcher','outside research'),('plan-critic','reviews the plan')],
  rt_inh=['Uses your own','main model','(inherit)'], rt_lg=['Budget','Mid','Strongest'],
  rt_foot="Models are picked from each tool's available list; Grok Build keeps the model you set",
- rt_desc='A matrix of the models actually used by six roles on five tools. Claude Code: haiku, haiku, sonnet, opus, opus, fable for scout, applier, executor, verifier, researcher, plan-critic. Codex CLI: gpt-6-luna, gpt-6-luna, gpt-6-astra, gpt-6-sol, gpt-6-sol, gpt-6-sol. Gemini / agy: flash, flash, pro, pro, pro, pro. OpenCode: deepseek-v4-flash, deepseek-v4-flash, gpt-5.6-luna, gpt-5.6-sol, gpt-5.6-sol, gpt-5.6-sol. Grok Build uses the main model you set yourself.',
+ rt_desc='A matrix of the models actually used by six roles on five tools. Claude Code: haiku, haiku, sonnet, opus, opus, fable for scout, applier, executor, verifier, researcher, plan-critic. Codex CLI: gpt-6-luna, gpt-6-luna, gpt-6.2-sol, gpt-6.3-astra, gpt-6.3-astra, gpt-6.3-astra. Gemini / agy: flash, flash, pro, pro, pro, pro. OpenCode: deepseek-v4-flash, deepseek-v4-flash, gpt-5.6-luna, gpt-5.6-sol, gpt-5.6-sol, gpt-5.6-sol. Grok Build uses the main model you set yourself.',
  or_t='How one request gets done', or_s='The main session decides and integrates; roles do only the part they are given',
  or_req='Your request', or_main='Main session', or_maind='reads, decides, integrates',
  or_fast='Fast path', or_fastt='most work', or_rig='Rigorous path', or_rigt='only when there is risk',
@@ -194,11 +194,11 @@ def overview(lang):
 
 MODELS = {  # source: tools/render.py --explain @ b566017
  'Claude Code': ['haiku','haiku','sonnet','opus','opus','fable'],
- 'Codex CLI':   ['gpt-6-luna','gpt-6-luna','gpt-6-astra','gpt-6-sol','gpt-6-sol','gpt-6-sol'],
+ 'Codex CLI':   ['gpt-6-luna','gpt-6-luna','gpt-6.2-sol','gpt-6.3-astra','gpt-6.3-astra','gpt-6.3-astra'],
  'Gemini / agy':['flash','flash','pro','pro','pro','pro'],
  'OpenCode':    ['deepseek-v4-flash','deepseek-v4-flash','gpt-5.6-luna','gpt-5.6-sol','gpt-5.6-sol','gpt-5.6-sol'],
 }
-TIER = {'haiku':'sg','flash':'sg','gpt-6-luna':'sg','deepseek-v4-flash':'sg','sonnet':'sa','gpt-6-astra':'sa','gpt-5.6-luna':'sa'}
+TIER = {'haiku':'sg','flash':'sg','gpt-6-luna':'sg','deepseek-v4-flash':'sg','sonnet':'sa','gpt-6.2-sol':'sa','gpt-5.6-luna':'sa'}
 def routing(lang):
     c = C[lang]; H = 130 + 48 + 6*58 + 90
     s = S(lang, H, c['rt_t'], c['rt_desc']); s.head(c['rt_t'], c['rt_s'])

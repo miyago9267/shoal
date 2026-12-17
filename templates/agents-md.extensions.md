@@ -1,5 +1,5 @@
 <!-- shoal-codex:begin -->
-<!-- shoal-codex v3.13.5-beta -->
+<!-- shoal-codex v3.13.6-beta -->
 <!-- markdownlint-disable-next-line MD041 -->
 ### Workflow extensions
 
@@ -70,8 +70,8 @@ impact, reversibility, approval, or authority classification.
   add a second verifier without new evidence.
 
 - `strict` requests the complete primary review/test path. It permits one
-  Luna baseline plus one Sol adjudicator only after a fingerprinted semantic
-  disagreement; strict does not mean always-Sol.
+  Luna baseline plus one Astra adjudicator only after a fingerprinted semantic
+  disagreement; strict does not mean always-Astra.
 
 The preference is turn-scoped. Do not infer it from task wording, quoted
 examples, negation, or vague urgency; conflicting cues fall back to `default`.
