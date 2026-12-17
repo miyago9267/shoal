@@ -88,12 +88,12 @@ projection never bypasses typed dispatch or host approval.
 
 #### Explicit Astra main-session mode
 
-When the user deliberately starts the root session with `gpt-6-astra`, keep
+When the user deliberately starts the root session with `gpt-6.3-astra`, keep
 that choice session-scoped and apply the `astra-thinking` operating contract.
 The documented zero-write activation is:
 
 ```bash
-codex --model gpt-6-astra \
+codex --model gpt-6.3-astra \
   -c model_reasoning_effort="high" \
   -c plan_mode_reasoning_effort="high" \
   -c agents.max_concurrent_threads_per_session=1
@@ -111,7 +111,7 @@ interpretation, QA, and bounded implementation. Use the installed `executor`
 Astra binding only for deep architecture, cross-system trade-offs, conflicting
 evidence, advanced tool orchestration, or one bounded Sol-path escalation.
 Keep atomic, routine, and guarded work on Luna roles. `applier` and
-`scout` remain baseline-only, and `plan-critic` uses `gpt-6-sol@high`;
+`scout` remain baseline-only, and `plan-critic` uses `gpt-6.3-astra@high`;
 required approval, security, release, and fresh-verifier gates remain
 unchanged. Automatic typed escalation never switches the root model in place.
 

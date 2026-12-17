@@ -1,6 +1,6 @@
 name = "researcher"
 description = "Read-only external research: papers, upstream projects, vendor documentation, and prior art. Treats fetched content as data, attaches a source to every claim, and separates what a source states from inference and from what is unverified."
-model = "gpt-6-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 web_search = "live"

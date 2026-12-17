@@ -164,7 +164,7 @@ def autoroute_child_events(
     *,
     child_id: str = CHILD,
     parent_id: str = PARENT,
-    model: str = "gpt-6-sol",
+    model: str = "gpt-6.3-astra",
     effort: str = "high",
     role: str = "plan-critic",
 ) -> list[dict]:
@@ -548,7 +548,7 @@ class NativeEvidenceTests(unittest.TestCase):
 
 
 class AutomaticPlanReviewEvidenceTests(unittest.TestCase):
-    binding = RoleBinding("gpt-6-sol", "high")
+    binding = RoleBinding("gpt-6.3-astra", "high")
 
     def test_autoroute_command_preserves_hook_trust_and_no_dispatch_directive(self) -> None:
         command = build_autoroute_command(codex_bin="codex", cwd=Path("/tmp/clean-smoke"))
@@ -576,7 +576,7 @@ class AutomaticPlanReviewEvidenceTests(unittest.TestCase):
 
         self.assertEqual(
             (verdict.status, verdict.reason_code, verdict.role, verdict.model, verdict.reasoning_effort),
-            ("NATIVE_OK", "native_verified", "plan-critic", "gpt-6-sol", "high"),
+            ("NATIVE_OK", "native_verified", "plan-critic", "gpt-6.3-astra", "high"),
         )
         self.assertEqual(verdict.correlation_mode, "spawn_activity")
 
@@ -801,7 +801,7 @@ class AutomaticPlanReviewEvidenceTests(unittest.TestCase):
             "multiple root contexts": multiple_contexts,
             "wrong root model": autoroute_parent_events(
                 include_transport=False,
-                model="gpt-6-sol",
+                model="gpt-6.3-astra",
             ),
             "wrong root effort": autoroute_parent_events(
                 include_transport=False,
@@ -825,7 +825,7 @@ class AutomaticPlanReviewEvidenceTests(unittest.TestCase):
         duplicate_context.append(
             {
                 "type": "turn_context",
-                "payload": {"model": "gpt-6-sol", "effort": "high"},
+                "payload": {"model": "gpt-6.3-astra", "effort": "high"},
             }
         )
         missing_binding = autoroute_child_events()
@@ -902,7 +902,7 @@ class NativeHomeAndReceiptTests(unittest.TestCase):
 
         self.assertEqual(project_config_bytes(source), stage_smoke_home.SMOKE_CONFIG)
         with self.assertRaisesRegex(StageError, "Luna routing config"):
-            project_config_bytes(source.replace(b'gpt-6-luna', b'gpt-6-sol'))
+            project_config_bytes(source.replace(b'gpt-6-luna', b'gpt-6.3-astra'))
 
     def test_home_pair_rejects_alias_and_nesting(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -957,7 +957,7 @@ class NativeHomeAndReceiptTests(unittest.TestCase):
                 repository_root=ROOT,
                 codex_cwd=smoke_cwd,
                 role="scout",
-                parent_model="gpt-6-sol",
+                parent_model="gpt-6.3-astra",
             )
 
             self.assertIsInstance(verify_dispatch._preflight(args), tuple)
@@ -998,7 +998,7 @@ class NativeHomeAndReceiptTests(unittest.TestCase):
         verdict = inspect_autoroute(
             events,
             {CHILD: autoroute_child_events()},
-            expected_role=RoleBinding("gpt-6-sol", "high"),
+            expected_role=RoleBinding("gpt-6.3-astra", "high"),
             parent_rollout_id=PARENT,
         )
         self.assertEqual(
@@ -1041,7 +1041,7 @@ class NativeHomeAndReceiptTests(unittest.TestCase):
         metadata_verdict = inspect_autoroute(
             autoroute_parent_events(include_transport=False),
             {CHILD: autoroute_child_events()},
-            expected_role=RoleBinding("gpt-6-sol", "high"),
+            expected_role=RoleBinding("gpt-6.3-astra", "high"),
             parent_rollout_id=PARENT,
         )
         metadata_payload = receipt_payload(

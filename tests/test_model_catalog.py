@@ -249,11 +249,11 @@ class CalibrationTests(unittest.TestCase):
         "codex": {
             "scout": "gpt-6-luna",
             "applier": "gpt-6-luna",
-            "executor": "gpt-6-astra",
-            "plan-critic": "gpt-6-sol",
-            "verifier": "gpt-6-sol",
-            "security-reviewer": "gpt-6-sol",
-            "security-executor": "gpt-6-sol",
+            "executor": "gpt-6.2-sol",
+            "plan-critic": "gpt-6.3-astra",
+            "verifier": "gpt-6.3-astra",
+            "security-reviewer": "gpt-6.3-astra",
+            "security-executor": "gpt-6.3-astra",
         },
         "agy": {
             "scout": "flash_lite",
@@ -447,7 +447,7 @@ class ExplainTests(unittest.TestCase):
         )
         out = self.explain("codex")
         self.assertIn(
-            "結果：gpt-6-sol（手動指定 [extra_roles.sol-executor].model）", out
+            "結果：gpt-6.3-astra（手動指定 [extra_roles.sol-executor].model）", out
         )
         self.assertRegex(out, r"(?m)^\[root\]  tier=fast")
 
@@ -546,8 +546,8 @@ class SwapModelMutationTests(unittest.TestCase):
         binding = self.root / "hosts" / "codex" / "binding.toml"
         binding.write_text(
             binding.read_text(encoding="utf-8").replace(
-                '"openai/gpt-6-sol" = "gpt-6-sol"\n',
-                '"openai/gpt-6-sol" = "gpt-6-sol"\n"openai/gpt-6-nova" = "gpt-6-nova"\n',
+                '"openai/gpt-6.2-sol" = "gpt-6.2-sol"\n',
+                '"openai/gpt-6.2-sol" = "gpt-6.2-sol"\n"openai/gpt-6-nova" = "gpt-6-nova"\n',
                 1,
             ),
             encoding="utf-8",

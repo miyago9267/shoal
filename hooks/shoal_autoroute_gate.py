@@ -337,7 +337,7 @@ def _route_signal(
     if security_route:
         required_role = "security-reviewer"
         model_policy = "specialized"
-        model_snapshot = "gpt-6-sol@high"
+        model_snapshot = "gpt-6.3-astra@high"
         purpose = "pre_approval_security_review"
         dispatch = {"mode": "existing_review_gate"}
         escalate_on: list[str] = []
@@ -358,7 +358,7 @@ def _route_signal(
         }[route]
         model_policy = "cheap" if route in {"mechanical", "exploration"} else "capable"
         model_snapshot = "gpt-6-luna@medium" if route == "mechanical" else (
-            "gpt-6-luna@low" if route == "exploration" else "gpt-6-sol@high"
+            "gpt-6-luna@low" if route == "exploration" else "gpt-6.3-astra@high"
         )
         purpose = {
             "mechanical": "bounded_mechanical_execution",
@@ -375,7 +375,7 @@ def _route_signal(
     else:
         required_role = ASTRA_EXECUTOR_ROLE
         model_policy = "strong"
-        model_snapshot = "gpt-6-astra@high"
+        model_snapshot = "gpt-6.2-sol@high"
         purpose = "bounded_deep_judgment_execution"
         dispatch = {
             "agent_type": ASTRA_EXECUTOR_ROLE,
@@ -1038,7 +1038,7 @@ def _linked_child_status(
         } and not isinstance(event.get("payload"), dict):
             return -1
     contexts = [event["payload"] for event in events if event.get("type") == "turn_context"]
-    if len(contexts) != 1 or contexts[0].get("model") != "gpt-6-sol" or contexts[0].get("effort") != "high":
+    if len(contexts) != 1 or contexts[0].get("model") != "gpt-6.3-astra" or contexts[0].get("effort") != "high":
         return -1
     if any(
         event.get("type") == "event_msg"

@@ -89,7 +89,7 @@ def child_events(
     output: str = "READY",
     complete: bool = True,
     complete_turn_id: str | None = None,
-    model: str = "gpt-6-sol",
+    model: str = "gpt-6.3-astra",
     effort: str = "high",
 ) -> list[dict[str, object]]:
     child_turn = f"{child_id}-turn"
@@ -335,7 +335,7 @@ class AutorouteHookTests(unittest.TestCase):
                 self.assertIn('"purpose":"cheap_guarded_probe"', context)
                 self.assertIn('"required_role":"none"', context)
                 self.assertNotIn("ROUTE_ESCALATION_REQUIRED", context)
-                self.assertNotIn("gpt-6-astra@high", context)
+                self.assertNotIn("gpt-6.2-sol@high", context)
                 self.assertEqual(list((home / gate.MARKER_DIRECTORY).glob("*.json")), [])
 
     def test_judgment_route_automatically_requires_sol_executor(self) -> None:
@@ -355,8 +355,8 @@ class AutorouteHookTests(unittest.TestCase):
                 self.assertIn('"route":"judgment"', context)
                 self.assertIn('"model_policy":"capable"', context)
                 self.assertIn('"required_role":"sol-executor"', context)
-                self.assertIn("gpt-6-sol@high", context)
-                self.assertNotIn("gpt-6-astra@high", context)
+                self.assertIn("gpt-6.3-astra@high", context)
+                self.assertNotIn("gpt-6.2-sol@high", context)
                 self.assertIn('"purpose":"bounded_judgment_execution"', context)
                 self.assertIn(
                     '"dispatch":{"agent_type":"sol-executor","fork_turns":"none",'
@@ -386,8 +386,8 @@ class AutorouteHookTests(unittest.TestCase):
             self.assertIn('"route":"guarded"', context)
             self.assertIn('"model_policy":"cheap"', context)
             self.assertIn('"required_role":"none"', context)
-            self.assertNotIn("gpt-6-sol@high", context)
-            self.assertNotIn("gpt-6-astra@high", context)
+            self.assertNotIn("gpt-6.3-astra@high", context)
+            self.assertNotIn("gpt-6.2-sol@high", context)
             self.assertEqual(list((home / gate.MARKER_DIRECTORY).glob("*.json")), [])
 
     def test_qa_route_automatically_requires_sol_executor(self) -> None:
@@ -404,8 +404,8 @@ class AutorouteHookTests(unittest.TestCase):
             context = payload["hookSpecificOutput"]["additionalContext"]
             self.assertIn('"route":"judgment"', context)
             self.assertIn('"required_role":"sol-executor"', context)
-            self.assertIn("gpt-6-sol@high", context)
-            self.assertNotIn("gpt-6-astra@high", context)
+            self.assertIn("gpt-6.3-astra@high", context)
+            self.assertNotIn("gpt-6.2-sol@high", context)
 
     def test_deep_judgment_route_automatically_requires_strong_executor(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -424,7 +424,7 @@ class AutorouteHookTests(unittest.TestCase):
             self.assertIn('"route":"deep_judgment"', context)
             self.assertIn('"model_policy":"strong"', context)
             self.assertIn('"required_role":"executor"', context)
-            self.assertIn("gpt-6-astra@high", context)
+            self.assertIn("gpt-6.2-sol@high", context)
             self.assertIn('"purpose":"bounded_deep_judgment_execution"', context)
             self.assertIn(
                 '"dispatch":{"agent_type":"executor","fork_turns":"none",'

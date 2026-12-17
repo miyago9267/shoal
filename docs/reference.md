@@ -33,7 +33,7 @@ core 另有兩個 role，五個 host 都綁定並安裝：
 
 | Host | `watcher` | `researcher` | 存取限制的寫法 |
 | --- | --- | --- | --- |
-| codex | gpt-6-luna / low | gpt-6-sol / high | `sandbox_mode` 與 `web_search`；`watcher` 是 `workspace-write`，不改檔靠 contract |
+| codex | gpt-6-luna / low | gpt-6.3-astra / high | `sandbox_mode` 與 `web_search`；`watcher` 是 `workspace-write`，不改檔靠 contract |
 | grok | inherit / low | inherit / high | `default_capability_mode`：`watcher` 是 `execute`，`researcher` 是 `read-only` |
 | agy | flash | pro | `tools` allowlist：`watcher` 有 `run_command`，`researcher` 有 `read_url_content`、`search_web` |
 | opencode | deepseek-v4-flash | gpt-5.6-sol | frame 的 `permission`：`watcher` 禁 `edit`、`task`；`researcher` 再禁 `bash` |
@@ -162,7 +162,7 @@ Codex、Grok、agy、OpenCode 的全域安裝由 `python3 tools/sync_global.py [
 | 項目 | 版本 |
 | --- | --- |
 | shoal（產品） | 3.13.0-beta |
-| codex host | 3.13.4-beta（`hosts/codex/VERSION`） |
+| codex host | 3.13.5-beta（`hosts/codex/VERSION`） |
 | claude host | 3.15.2-beta（`hosts/claude/VERSION`） |
 | agy host | 3.13.0-beta（`hosts/agy/VERSION`） |
 | grok host | 3.13.0-beta（`hosts/grok/VERSION`） |
