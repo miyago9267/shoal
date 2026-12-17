@@ -365,6 +365,12 @@ def sync_codex(ctx: Ctx) -> Result:
     if added:
         parts.append("new roles: " + ", ".join(added))
     drift_note = ("drift: " + ", ".join(drift)) if drift else ""
+    if not (home / "agents").is_dir():
+        # 不替使用者新增 role（R4）：只提示，由使用者決定要不要裝
+        installer = shoal_install.REPO / "install" / "install.py"
+        drift_note = (
+            f"roles not installed; 只裝 role 用 python3 {installer} --roles-only --codex-home {home}"
+        )
     if parts:
         return "updated", "; ".join(parts + ([drift_note] if drift_note else []))
     return "up-to-date", drift_note

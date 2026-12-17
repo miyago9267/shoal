@@ -289,6 +289,15 @@ class CodexTests(Base):
         self.assertIn("jev router reinstall", lines[0])
         self.assertEqual(self.jev_calls(), [])
 
+    def test_codex_home_without_roles_prints_install_hint(self) -> None:
+        shutil.rmtree(self.agents)
+        (self.codex / "config.toml").write_text("")
+        line = self.codex_sync("--apply")[0]
+        self.assertIn("roles not installed", line)
+        self.assertIn("--roles-only", line)
+        self.assertIn(str(self.codex), line)
+        self.assertFalse(self.agents.exists())  # --update 不新增 role，只提示
+
     def test_missing_codex_home_is_skipped(self) -> None:
         shutil.rmtree(self.codex)
         self.assertEqual(self.codex_sync(), [f"codex: skipped ({self.codex} 不存在)"])
