@@ -5,6 +5,10 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 的 `verifier` 與 `security-executor` 改用 sonnet（effort 維持 medium）。
+  2026-12-22 量測：security-executor 一題各 3 次都全過、費用 0.22 對 0.40；
+  verifier 的已知缺陷召回看不出差距、費用 0.37 對 0.86。`security-reviewer`
+  仍是 opus。claude 升 3.15.3-beta。
 - Codex 的 role 模型改用新一代：`core/models.toml` 新增 `gpt-6.2-sol`
   （capability 3、cost 2）與 `gpt-6.3-astra`（capability 5、cost 3），舊條目保留。
   codex binding 的可用模型改為 luna、6.2-sol、6.3-astra，解出來

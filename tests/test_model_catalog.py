@@ -242,9 +242,9 @@ class CalibrationTests(unittest.TestCase):
             "applier": "haiku",
             "executor": "sonnet",
             "plan-critic": "claude-fable-5-2",
-            "verifier": "opus",
+            "verifier": "sonnet",  # [roles.verifier].model 的 pin
             "security-reviewer": "opus",
-            "security-executor": "opus",
+            "security-executor": "sonnet",  # [roles.security-executor].model 的 pin
         },
         "codex": {
             "scout": "gpt-6-luna",
@@ -531,10 +531,9 @@ class SwapModelMutationTests(unittest.TestCase):
         self.assertEqual(
             set(changed),
             {
-                "agents/verifier.md",
+                # verifier 與 security-executor 有 model pin，不跟著規則換
                 "agents/researcher.md",
                 "agents/security-reviewer.md",
-                "agents/security-executor.md",
             },
         )
         for _, after in changed.values():

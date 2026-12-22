@@ -95,12 +95,16 @@ effort = "medium"
 
 [roles.verifier]
 effort = "medium"
+# pin：strong tier 的規則選 opus；2026-12-22 量測已知缺陷召回看不出差距、費用 0.37 對 0.86，改用 sonnet。
+model = "sonnet"
 
 [roles.security-reviewer]
 effort = "high"
 
 [roles.security-executor]
 effort = "medium"
+# pin：strong tier 的規則選 opus；2026-12-22 量測 v2-e 一題各 3 次都全過、費用 0.22 對 0.40，改用 sonnet。
+model = "sonnet"
 
 [roles.watcher]
 effort = "low"
@@ -117,8 +121,8 @@ access = "read-only"
 effort = "low"
 
 # 安裝時探測（shoal_install.py --update）：清單中第一個可用的模型取代 dist 的 model；都不可用就沿用 dist。
-# 直接從 marketplace 安裝、沒跑 --update 的人不會探測，用的就是 dist（security 是 opus、plan-critic 是 fable）。
-# Mythos 需要 CVP 等驗證計畫；security role 掉回 opus 而不是 fable（fable 會擋多數資安請求）。
+# 直接從 marketplace 安裝、沒跑 --update 的人不會探測，用的就是 dist（security-reviewer 是 opus、plan-critic 是 fable）。
+# Mythos 需要 CVP 等驗證計畫；security-reviewer 掉回 opus 而不是 fable（fable 會擋多數資安請求）。
 [probe.roles]
 security-reviewer = ["claude-mythos-5-2"]
 plan-critic = ["claude-mythos-5-2"]
