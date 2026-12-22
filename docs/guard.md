@@ -218,28 +218,34 @@ main 的改檔呼叫在以下條件全部成立時放行，log 記 rule `small`�
 放行的小改算 B2 的 change，回合結束前要有檢查。文字文件、豁免路徑、`#direct`、`SHOAL_GUARD_DIRECT=1`
 與已派出 write role 的行為不變，也不計入額度。
 
-敏感檔（不分大小寫，工具給的路徑與解開 symlink 後的路徑都比對；正本是 `hooks/shoal_guard.py` 的
-`SENSITIVE_*` 常數）：
+敏感檔比對目標在所屬 repo 內的相對路徑，工具給的路徑與解開 symlink 後的路徑都比；repo 上層的目錄名不算，
+但 repo 本身位於 `.ssh`、`secrets`、`.secrets`、`credentials`、`.credentials`、`.aws`、`.gnupg`、`.kube`、`.age`
+之內時整個視為敏感。正本是 `hooks/shoal_guard.py` 的 `is_sensitive` 與它用的常數：
 
-- 路徑中任一目錄是 `hooks`、`.githooks`、`.husky`、`guard`、`.claude`、`.claude-plugin`、`.codex`、`.gemini`、
+- 任一目錄是 `hooks`、`.githooks`、`.husky`、`guard`、`.claude`、`.claude-plugin`、`.codex`、`.gemini`、
   `.antigravity`、`.grok`、`.opencode`、`.agents`、`.cursor`、`.github`、`.gitlab`、`.circleci`、`migrations`、
-  `migrate`、`secrets`、`.secrets`、`.ssh`，或目錄名含 `credential`、`secret`、`auth`。
-- `config/ai/` 之下的任何檔案（dotfile 的 agent 設定來源）。
+  `migrate`、`secrets`、`.secrets`、`.ssh`。
+- 目錄名或檔名中的詞（依非英文字母與 camelCase 切開，含複數）是 `auth`、`authn`、`authz`、`oauth`、
+  `authentication`、`authorization`、`token`、`guard`、`hook`、`secret`、`credential`、`password`、`passwd`、
+  `permission`。`userAuth.ts` 擋，`author.py`、`tokenizer.py` 放行。
+- `config/ai/` 之下的 `.json`、`.toml`、`.yaml`、`.yml`（dotfile 的 agent 設定來源）。
 - 檔名開頭是 `.env`、`.gitlab-ci`、`jenkinsfile`、`azure-pipelines`、`cloudbuild`、`settings`、
-  `.pre-commit-config`、`opencode.json`、`.mcp.json`、`id_rsa`、`id_ed25519`、`.npmrc`、`.netrc`、`.pypirc`、
-  `.travis`、`.drone`、`bitbucket-pipelines`。
+  `.pre-commit-config`、`opencode.json`、`.mcp.json`、`.claude.json`、`id_rsa`、`id_ed25519`、`.npmrc`、
+  `.netrc`、`.pypirc`、`.travis`、`.drone`、`bitbucket-pipelines`。
 - 副檔名是 `.env`、`.pem`、`.key`、`.p12`、`.pfx`、`.jks`、`.keystore`。
-- 檔名含 `credential`、`secret`、`auth`、`guard`、`hook`、`password`、`passwd`、`token`、`permission`。
 
-清單刻意偏寬（例如 `author.py`、`useHook.ts` 也會擋）。
+額度記在本機 state 檔；該檔毀損時額度歸零（與 guard 其他 state 一樣 fail-open）。
 
 ### main 的 shell 寫入文字文件
 
 所有 R1 模式下，main 的 shell 指令寫入的每個目標都已知，且是文字文件（副檔名同 R1）或豁免路徑時放行，
-log 記 rule `text`，不算 change。Python 寫檔的目標是變數、而該變數在整段指令裡的每次綁定都是單一字串常值
-（含 `Path('...')`）時，guard 用那些常值當目標。判讀偏保守：變數的任何一次出現不是常值綁定、
-`open(x, ...)`、`Path(x)`、`print(x)` 或 `x.read_text(` 這類讀寫呼叫，就當作目標未知（`-c` 程式裡字串中的
-同名字也算）。verify 類 role（E1）不因此放寬。
+log 記 rule `text`，不算 change。verify 類 role（E1）不因此放寬。
+
+main 的 Python 寫檔目標是變數、該變數每次綁定都是單一字串常值（含 `Path('...')`）時，guard 用那些常值當目標。
+只有「單純腳本」才解（條件見 guard-declared-direct M16）：import 白名單是 `collections`、`csv`、`datetime`、
+`difflib`、`fnmatch`、`glob`、`hashlib`、`io`、`itertools`、`json`、`math`、`os`、`pathlib`、`re`、`shutil`、`string`、
+`sys`、`textwrap`、`time`、`tomllib`、`yaml`；變數的每次出現只能是頂層常值綁定、`open(x`、`Path(x`、
+`print(x` 或 `x.read_text(` 這類讀寫呼叫。其他情況一律當目標未知。subagent 不解變數。
 
 ### subagent 改檔規則：`SHOAL_GUARD_SUBAGENT_WRITE`
 

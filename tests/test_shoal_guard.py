@@ -337,6 +337,32 @@ class SmallModeTests(CliCase):
         os.symlink(self.path("a.py"), self.path("secret_link.py"))
         self.assertIn("sensitive", self.edit("secret_link.py"))
 
+    def test_sensitive_is_judged_inside_the_repository_and_by_word(self) -> None:
+        blocked = ("auth_service.ts", "userAuth.ts", "OAuthClient.py", "tokens.py", "hooks/x.sh",
+                   "config/ai/claude/mcp.json", "config/ai/x.toml", ".claude.json")
+        allowed = ("author.py", "tokenizer.py", "config/ai/notes.py")
+        for name in blocked + allowed:
+            self.make(name)
+            self.git("add", "-f", name)
+        for name in blocked:
+            self.assertIn("sensitive", self.edit(name), name)
+        for index, name in enumerate(allowed):
+            turn = "p-%d" % (index + 2)
+            self.guard_run(claude_prompt(cwd=self.work, prompt_id=turn, prompt="next"))
+            self.assertEqual(self.edit(name, prompt_id=turn), "", name)
+
+    def test_directories_above_the_repository_do_not_count(self) -> None:
+        for index, (repo, expected) in enumerate(((".claude/worktrees/x", ""), ("auth/hooks/y", ""),
+                                                  ("secrets/z", "sensitive"), (".ssh/w", "sensitive"))):
+            self.make(repo + "/src/a.py")
+            subprocess.run(["git", "-C", self.path(repo), "init", "-q"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", self.path(repo), "add", "-f", "src/a.py"], check=True, capture_output=True)
+            turn = "p-%d" % (index + 2)
+            self.guard_run(claude_prompt(cwd=self.work, prompt_id=turn, prompt="next"))
+            out = self.edit(repo + "/src/a.py", prompt_id=turn)
+            self.assertIn(expected, out, repo)
+            self.assertEqual(out == "", expected == "", repo)
+
     def test_a_small_edit_is_a_change_until_it_is_checked(self) -> None:
         self.assertEqual(self.edit(), "")
         self.assertIn("block", self.stop())

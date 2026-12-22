@@ -131,6 +131,11 @@ main 補一行 `: shoal-direct` 後照樣自己改，只有 1 次改成派工。
      （含 `Path('...')`、`pathlib.Path('...')`），the guard shall 用那些常值當目標，
      多個就全部回報。只要有一次綁定不是常值（`sys.argv`、串接、f-string、迴圈變數、
      參數、`with ... as` 等），仍回報未知目標並照舊 deny。
+     這點只用於 main；subagent（E1）的判讀與 3.15.5 相同。而且整段 Python 必須是「單純腳本」，否則
+     一律回未知目標：整段指令只跑一次 Python（`-c` 或 heredoc）；綁定是第 0 欄的頂層陳述式（或該行以
+     `;` 相接）且不在括號內；字串與註解外沒有 `def`、`lambda`、`class`、`exec`／`eval`、動態查改名稱
+     的手段、`chdir`、子程序、續行符號或非 ASCII 字元；只 import 白名單內的標準模組；`open`／`Path`／
+     `print` 沒有被重新定義或匯入成別名；方法 `.open(` 只能唯讀。
   2. When main 的 shell 指令寫入的每個目標都已知，且是文字文件（與 R1 的副檔名清單相同）
      或豁免路徑，the guard shall 放行並記 rule `text`，與 `Edit` 改文字文件一致，不算 change。
 

@@ -1762,7 +1762,7 @@ class Guard {
     if (typeof command !== "string" || command === "") return null;
     const cwd = this.event.cwd || process.cwd();
     const repo = outsideRepoOk ? repoUnderTest(cwd) : null; // verify roles (E1): a target outside the repo under test is free
-    for (const raw of shellWriteTargets(command)) {
+    for (const raw of shellWriteTargets(command, !this.event.is_subagent)) {
       const target = this.expandTarget(raw);
       if (target === null) return raw; // `$var`, `$(...)`, backticks: a redirect to a non-/dev target
       if (target === "/dev" || target.startsWith("/dev/")) continue;

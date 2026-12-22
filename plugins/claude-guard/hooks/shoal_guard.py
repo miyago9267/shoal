@@ -1089,30 +1089,51 @@ def is_exempt(path: str, host: str, env: Dict[str, str], home: Path) -> bool:
 
 SMALL_MAX_LINES = 20
 GIT_TIMEOUT_SECONDS = 1.0  # runs under the session lock, so it stays below LOCK_WAIT_SECONDS
-# Matched case-insensitively against the path as given and symlink-resolved; listed in docs/guard.md.
+# Matched against the path inside its repository, as given and symlink-resolved; listed in docs/guard.md.
 SENSITIVE_DIRS = frozenset((
     "hooks", ".githooks", ".husky", "guard",
     ".claude", ".claude-plugin", ".codex", ".gemini", ".antigravity", ".grok", ".opencode", ".agents", ".cursor",
     ".github", ".gitlab", ".circleci", "migrations", "migrate", "secrets", ".secrets", ".ssh",
 ))
-SENSITIVE_DIR_PARTS = ("credential", "secret", "auth")
-SENSITIVE_NAME_PARTS = SENSITIVE_DIR_PARTS + ("guard", "hook", "password", "passwd", "token", "permission")
+# A repository that sits inside one of these is sensitive as a whole.
+CREDENTIAL_DIRS = frozenset((".ssh", "secrets", ".secrets", "credentials", ".credentials", ".aws", ".gnupg",
+                             ".kube", ".age"))
+# Whole words of any component (split at non-letters and camelCase), singular or plural.
+SENSITIVE_WORDS = frozenset(word + tail for word in (
+    "auth", "authn", "authz", "oauth", "authentication", "authorization", "token", "guard", "hook", "secret",
+    "credential", "password", "passwd", "permission",
+) for tail in ("", "s"))
 SENSITIVE_NAME_PREFIXES = (
     ".env", ".gitlab-ci", "jenkinsfile", "azure-pipelines", "cloudbuild", "settings", ".pre-commit-config",
-    "opencode.json", ".mcp.json", "id_rsa", "id_ed25519", ".npmrc", ".netrc", ".pypirc",
+    "opencode.json", ".mcp.json", ".claude.json", "id_rsa", "id_ed25519", ".npmrc", ".netrc", ".pypirc",
     ".travis", ".drone", "bitbucket-pipelines",
 )
 SENSITIVE_SUFFIXES = (".env", ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
+_WORD_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 
 
 def is_sensitive(path: str) -> bool:
-    *dirs, name = path.replace("\\", "/").lower().split("/")
+    """`path` is absolute.  Directory names above the repository that holds it do not count, except that a
+    repository inside a credential directory is sensitive."""
+    path = path.replace("\\", "/")
+    root = os.path.dirname(path)
+    while not os.path.exists(os.path.join(root, ".git")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            root = ""
+            break
+        root = parent
+    if CREDENTIAL_DIRS.intersection(root.lower().split("/")):
+        return True
+    inside = path[len(root):].lstrip("/").split("/")
+    *dirs, name = [part.lower() for part in inside]
     return (
-        any(d in SENSITIVE_DIRS or any(part in d for part in SENSITIVE_DIR_PARTS) for d in dirs)
-        or ("config", "ai") in zip(dirs, dirs[1:])  # dotfile sources of the agent configs
+        any(d in SENSITIVE_DIRS for d in dirs)
+        or any(word.lower() in SENSITIVE_WORDS for part in inside for word in _WORD_RE.findall(part))
+        # dotfile sources of the agent configs
+        or (("config", "ai") in zip(dirs, dirs[1:]) and name.endswith((".json", ".toml", ".yaml", ".yml")))
         or name.startswith(SENSITIVE_NAME_PREFIXES)
         or name.endswith(SENSITIVE_SUFFIXES)
-        or any(part in name for part in SENSITIVE_NAME_PARTS)
     )
 
 
@@ -1169,7 +1190,7 @@ _SED_FLAG_LETTERS = "Enrsuzb"
 # Python file writes, matched over the whole command only when a `python[0-9.]*` runs in it.
 _PYTHON_NAME_RE = re.compile(r"python[0-9.]*")
 _PY_WRITE_RE = re.compile(
-    r"""\bopen\(\s*(?:(?!\bopen\()[^\n]){0,200}?,\s*(?:mode=)?['"][rbt]*[wax][rbt+]*['"]"""
+    r"""\bopen\(\s*(?:(['"])([^'"\n]*)\1)?[^\n]{0,200}?,\s*(?:mode=)?['"][rbt]*[wax][rbt+]*['"]"""
     r"|\.write_(?:text|bytes)\("
     r"|\bshutil\.(?:copy\w*|move)\("
     r"|\bos\.(?:remove|unlink|rename|replace)\(",
@@ -1177,6 +1198,11 @@ _PY_WRITE_RE = re.compile(
 )
 
 
+# main's reading (M16): the same writes, but a match never runs across a second `open(`, so none hides another.
+_PY_MAIN_WRITE_RE = re.compile(
+    _PY_WRITE_RE.pattern.replace(r"""(?:(['"])([^'"\n]*)\1)?[^\n]{0,200}?""", r"(?:(?!\bopen\()[^\n]){0,200}?"),
+    re.ASCII,
+)
 # A write whose target can be read off: the first argument of `open` is one literal or name, and no parenthesis
 # separates it from the mode; `name.write_*(` / `Path(name).write_*(`.
 _PY_OPEN_ARG_RE = re.compile(
@@ -1186,47 +1212,97 @@ _PY_OPEN_ARG_RE = re.compile(
 _PY_RECEIVER_RE = re.compile(
     r"(?:(?<![\w.])(?:pathlib\.)?Path\(\s*([A-Za-z_]\w*)\s*\)|(?<![\w.])([A-Za-z_]\w*))\.write_(?:text|bytes)\($", re.ASCII
 )
+# A method `.open` whose first argument is a write mode (`Path(x).open('w')`): a write with no target to read.
+_PY_METHOD_WRITE_RE = re.compile(
+    r"""\.open\(\s*(?:mode\s*=\s*)?['"][rwaxbt+]*[wax+][rwaxbt+]*['"]\s*[,)]"""
+)
 _PY_MASK_RE = re.compile(
     r"""'''[\s\S]*?'''|\"\"\"[\s\S]*?\"\"\"|'(?:\\[\s\S]|[^'\\\n])*'|"(?:\\[\s\S]|[^"\\\n])*"|#[^\n]*"""
 )
-# Ways to rebind a name that leave no trace of it.
-_PY_DYNAMIC_RE = re.compile(r"\b(?:exec|eval|globals|locals|vars|__dict__|setattr)\b|\bimport[ \t]*\*", re.ASCII)
+_PY_FSTRING_PREFIX_RE = re.compile(r"(?<![A-Za-z0-9_])(?:[rR]?[fF]|[fF][rR])$")
+# The "simple script" whitelist (see _py_mask_simple).
+_PY_UNSIMPLE_RE = re.compile(
+    r"\b(?:def|lambda|class|exec|eval|globals|locals|vars|setattr|delattr|getattr|chdir|fchdir|subprocess|popen|system"
+    r"|builtins|modules|importlib|_getframe|f_globals|f_locals)\b|\b__\w+__\b|\\[ \t\r]*\n"
+    r"|\.(?:open|Path|read_text|write_text|write_bytes)\s*=(?!=)|[^\x00-\x7f]",
+    re.ASCII,
+)
+_PY_MODULES = frozenset((
+    "collections", "csv", "datetime", "difflib", "fnmatch", "glob", "hashlib", "io", "itertools", "json", "math", "os",
+    "pathlib", "re", "shutil", "string", "sys", "textwrap", "time", "tomllib", "yaml",
+))
+_PY_IMPORT_RE = re.compile(
+    r"(?:^|;)[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import\b([^\n;]*)|import[ \t]+([^\n;]+))", re.ASCII | re.MULTILINE
+)
+_PY_COMPOUND_RE = re.compile(r"(?:if|for|while|with|try|else|elif|except|finally|async|match|case)\b")
 
 
-def _py_mask(command: str, bodies: List[Tuple[int, int]]) -> str:
-    """`command` with the comments and string contents (not f-strings) of the here-document bodies blanked."""
+def _py_mask_simple(source: str, literal: bool) -> Optional[str]:
+    """`source` with comments and string contents (not f-strings) blanked, when it is a simple script: one where
+    a name can only change by a statement that shows it.  None otherwise.  `literal`: the shell passes the
+    text through unexpanded."""
+    if not literal and ("$" in source or "`" in source):
+        return None
+    if re.search(r"\r(?!\n)|[\f\v]", source):
+        return None
 
     def blank(m: "re.Match[str]") -> str:
-        before = m.string[max(0, m.start() - 2):m.start()].lower()
         text = m.group(0)
-        if text[0] != "#" and "f" in before:
+        if text[0] != "#" and _PY_FSTRING_PREFIX_RE.search(m.string[max(0, m.start() - 3):m.start()]):
             return text
         return re.sub(r"[^\n]", " ", text)
 
-    for start, end in bodies:
-        command = command[:start] + _PY_MASK_RE.sub(blank, command[start:end]) + command[end:]
-    return command
+    masked = _PY_MASK_RE.sub(blank, source)
+    if _PY_UNSIMPLE_RE.search(masked):
+        return None
+    imports = list(_PY_IMPORT_RE.finditer(masked))
+    if len(imports) != len(re.findall(r"\bimport\b", masked)):
+        return None
+    for m in imports:
+        names = [m.group(1)] if m.group(1) else m.group(3).split(",")
+        if any(n.strip().split(" ")[0].split(".")[0] not in _PY_MODULES for n in names) or "*" in (m.group(2) or ""):
+            return None
+    # `open` / `Path` / `print` are only ever called, or `Path` imported from pathlib under its own name
+    for m in re.finditer(r"(?<![\w.])(?:open|Path|print)(?!\w)", masked, re.ASCII):
+        if re.match(r"[ \t]*\(", masked[m.end():]):
+            continue
+        line = masked[masked.rfind("\n", 0, m.start()) + 1:m.start()]
+        if not (m.group(0) == "Path" and re.search(r"\bfrom[ \t]+pathlib[ \t]+import\b[ \w,(]*$", line)
+                and not re.search(r"\bas[ \t]+$", line) and not re.match(r"[ \t]+as\b", masked[m.end():])):
+            return None
+    for m in re.finditer(r"\.[ \t]*open[ \t]*\(", masked):  # a method `open` must visibly only read
+        if not re.match(r"""\s*(?:['"]r[bt]*['"]\s*)?(?:,?\s*encoding\s*=\s*['"][\w-]+['"]\s*)?\)""", source[m.end():]):
+            return None
+    return masked
 
 
-def _py_literals(command: str, masked: str, name: str) -> Optional[List[str]]:
-    """M16: the values of `name` when every binding of it in `command` is one string literal (`Path('...')`
+def _py_top_level(masked: str, pos: int) -> bool:
+    """`pos` starts a top-level statement: column 0, or after `;` on a plain line that starts at column 0,
+    outside every bracket."""
+    before = masked[:pos]
+    if sum(before.count(c) for c in "([{") != sum(before.count(c) for c in ")]}"):
+        return False
+    line = before[before.rfind("\n") + 1:]
+    return not line or (not line[0].isspace() and line.rstrip().endswith(";") and not _PY_COMPOUND_RE.match(line))
+
+
+def _py_literals(source: str, masked: str, name: str) -> Optional[List[str]]:
+    """M16: the values of `name` when every binding of it in a simple script is one string literal (`Path('...')`
     included), else None.  Read the other way round: each occurrence of the name must be such a binding or a use
     that cannot rebind it."""
-    if _PY_DYNAMIC_RE.search(masked):
-        return None
     binding = re.compile(
-        r"""(?:^|[\n;]|-c[ \t]+["'])[ \t]*(""" + name + r""")[ \t]*=[ \t]*"""
-        r"""(?:(?:pathlib\.)?Path\([ \t]*(['"])([^'"\n\\]+)\2[ \t]*\)|(['"])([^'"\n\\]+)\4)"""
-        r"""(?=[ \t\r]*(?:$|[\n;#]|["'][ \t]*(?:$|[\n;&|<>)])))"""
+        name + r"""[ \t]*=[ \t]*(?:(?:pathlib\.)?Path\([ \t]*(['"])([^'"\n\\]+)\1[ \t]*\)|(['"])([^'"\n\\]+)\3)"""
+        r"""(?=[ \t\r]*(?:$|[\n;#]))"""
     )
-    bound = {m.start(1): m.group(3) or m.group(5) for m in binding.finditer(command)}
     values: List[str] = []
     for m in re.finditer(r"(?<![\w.])" + name + r"(?!\w)", masked, re.ASCII):
-        if m.start() in bound:
-            if bound[m.start()] not in values:
-                values.append(bound[m.start()])
+        bound = binding.match(source, m.start())
+        if bound and _py_top_level(masked, m.start()):
+            value = bound.group(2) or bound.group(4)
+            if value not in values:
+                values.append(value)
             continue
-        argument = (re.search(r"(?<!def )\b(?:open|Path|print)\(\s*$", masked[max(0, m.start() - 40):m.start()])
+        argument = (re.search(r"\b(?:open|Path|print)\(\s*$", masked[max(0, m.start() - 40):m.start()])
                     and re.match(r"\s*[,)]", masked[m.end():]))
         if not (argument or re.match(r"\.(?:read_text|read_bytes|write_text|write_bytes|exists|is_file)\(",
                                      masked[m.end():])):
@@ -1234,11 +1310,12 @@ def _py_literals(command: str, masked: str, name: str) -> Optional[List[str]]:
     return values or None
 
 
-def _py_targets(command: str, bodies: List[Tuple[int, int]]) -> List[str]:
-    """The targets of every python write in `command`; UNKNOWN_TARGET where the text does not settle one."""
+def _py_targets(command: str, source: Optional[Tuple[str, bool]]) -> List[str]:
+    """main's targets of the python writes in `command`; UNKNOWN_TARGET where the text does not settle one.
+    `source` is the program and whether the shell leaves it unexpanded, None unless exactly one python runs."""
     targets: List[str] = []
-    masked: Optional[str] = None
-    for match in _PY_WRITE_RE.finditer(command):
+    masked = _py_mask_simple(*source) if source else None
+    for match in _PY_MAIN_WRITE_RE.finditer(command):
         literal, name = None, None
         if match.group(0).startswith("open"):
             arg = _PY_OPEN_ARG_RE.match(command, match.start())
@@ -1249,9 +1326,8 @@ def _py_targets(command: str, bodies: List[Tuple[int, int]]) -> List[str]:
             if found:
                 name = found.group(1) or found.group(2)
         values: Optional[List[str]] = [literal] if literal else None
-        if name:
-            masked = _py_mask(command, bodies) if masked is None else masked
-            values = _py_literals(command, masked, name)
+        if name and source and masked is not None:
+            values = _py_literals(source[0], masked, name)
         targets.extend(values or [UNKNOWN_TARGET])
     return targets
 
@@ -1421,7 +1497,7 @@ def _in_dir(word: str, base: Optional[str]) -> str:
     return word
 
 
-def shell_write_targets(command: str) -> List[str]:
+def shell_write_targets(command: str, main: bool = True) -> List[str]:
     """File targets that `command` writes by a literal reading of its text (G5).
 
     Counts `>`, `>>`, `>|`, `&>` redirects to a word, `tee [-a] file...`, `sed -i` /
@@ -1436,10 +1512,11 @@ def shell_write_targets(command: str) -> List[str]:
     Python (`python[0-9.]*` at command position, absolute path included): when one runs, the whole
     command text (here-document body and `-c` code alike) is scanned for `open(..., '<w|a|x mode>')`
     with a literal mode, `.write_text(` / `.write_bytes(`, `shutil.copy*(` / `shutil.move(` and
-    `os.remove|unlink|rename|replace(`.  `open('literal', ...)` reports that path; `open(name, ...)`,
-    `name.write_*(` and `Path(name).write_*(` report the literals `name` is bound to when every binding
-    is a string literal (M16, see _py_literals); every other hit reports UNKNOWN_TARGET; these come after
-    the shell targets.  This is a guardrail against routine
+    `os.remove|unlink|rename|replace(`.  `open('literal', ...)` reports that path; every other hit
+    reports UNKNOWN_TARGET; these come after the shell targets.  With `main` (M16; subagents are read
+    without it) `open(name, ...)`, `name.write_*(` and `Path(name).write_*(` report the literals `name`
+    is bound to when the program is a simple script (_py_mask_simple, _py_literals), and a method
+    `.open` with a write mode next to another write adds UNKNOWN_TARGET.  This is a guardrail against routine
     edits, not a sandbox: exec/eval, getattr, subprocess, script files (`python x.py`), computed modes,
     `node -e`, cp and mv are not covered.
 
@@ -1461,8 +1538,12 @@ def shell_write_targets(command: str) -> List[str]:
     cmd_pos, wrapped = True, False
     name: Optional[str] = None
     args: List[str] = []
-    heredocs: List[Tuple[str, bool]] = []
-    bodies: List[Tuple[int, int]] = []  # here-document bodies, for the python reading
+    heredocs: List[Tuple[str, bool, int, bool]] = []  # delimiter, `<<-`, owning command, quoted
+    index = 0  # simple commands seen
+    python_runs = 0
+    python_stdin: Set[int] = set()  # commands whose here-document is the python program
+    sources: List[Tuple[str, bool]] = []  # python programs, and whether the shell leaves them unexpanded
+    raw_args: List[str] = []
     python_ran = False
     variables: Dict[str, Optional[str]] = {}
     pending: List[str] = []  # assignments before the current command word
@@ -1486,7 +1567,7 @@ def shell_write_targets(command: str) -> List[str]:
         variables[key] = value if not (sticky or guarded) and _known_path(value) else None
 
     def flush(sep: str = "") -> None:
-        nonlocal name, args, cmd_pos, wrapped, python_ran, cur_dir, leading, guarded
+        nonlocal name, args, cmd_pos, wrapped, python_ran, cur_dir, leading, guarded, index, python_runs, raw_args
         if name is None:
             for assignment in pending:
                 set_var(assignment)
@@ -1506,6 +1587,15 @@ def shell_write_targets(command: str) -> List[str]:
             if _PYTHON_NAME_RE.fullmatch(name):
                 python_ran = True
                 py_dirs.add(cur_dir)
+                python_runs += 1
+                at = 0
+                while at < len(args) and re.fullmatch(r"-[uIBEsSOqb]+", args[at]):
+                    at += 1
+                if at + 1 < len(args) and args[at] == "-c":
+                    raw = raw_args[at + 1]
+                    sources.append((args[at + 1], len(raw) > 1 and raw[0] == "'" and raw.find("'", 1) == len(raw) - 1))
+                elif at == len(args) or args[at] == "-":
+                    python_stdin.add(index)
             elif name == "tee":
                 targets.extend(locate(f) for f in _tee_files(args))
             elif name == "sed":
@@ -1517,7 +1607,8 @@ def shell_write_targets(command: str) -> List[str]:
             guarded = True
         elif sep in (";", ";;", "\n"):
             guarded = False
-        name, args, cmd_pos, wrapped = None, [], True, False
+        name, args, cmd_pos, wrapped, raw_args = None, [], True, False, []
+        index += 1
 
     while i < n:
         c = command[i]
@@ -1527,16 +1618,19 @@ def shell_write_targets(command: str) -> List[str]:
         elif c == "\n":
             flush("\n")
             i += 1
-            for delim, strip in heredocs:  # bodies start on the next line
-                start = i
+            for delim, strip, owner, quoted in heredocs:  # bodies start on the next line
+                body: List[str] = []
                 while i < n:
                     end = command.find("\n", i)
                     end = n if end < 0 else end
                     line = command[i:end]
                     i = min(end + 1, n)
-                    if (line.lstrip("\t") if strip else line) == delim:
+                    line = line.lstrip("\t") if strip else line
+                    if line == delim:
                         break
-                bodies.append((start, i))
+                    body.append(line)
+                if owner in python_stdin:
+                    sources.append(("\n".join(body), quoted))
             heredocs = []
         elif c == "#" and (i == 0 or command[i - 1] in " \t\n;|&()"):
             end = command.find("\n", i)
@@ -1575,8 +1669,9 @@ def shell_write_targets(command: str) -> List[str]:
                 i += 1 if strip else 0
                 while i < n and command[i] in " \t":
                     i += 1
+                quoted = command[i:i + 1] in ("'", '"', "\\")
                 delim, i = _read_word(command, i)
-                heredocs.append((delim, strip))
+                heredocs.append((delim, strip, index, quoted))
             elif nxt == "(":
                 i += 1  # process substitution `<(cmd)`
             else:
@@ -1603,6 +1698,7 @@ def shell_write_targets(command: str) -> List[str]:
             while command[i].isdigit():
                 i += 1
         else:
+            start = i
             word, i = _read_word(command, i)
             if word in _FIND_EXEC and not cmd_pos:
                 flush()
@@ -1613,6 +1709,7 @@ def shell_write_targets(command: str) -> List[str]:
                 cmd_pos = False
             elif not cmd_pos:
                 args.append(word)
+                raw_args.append(command[start:i])
             elif _ASSIGNMENT_RE.match(word):
                 pending.append(word)
             elif word in _COMMAND_KEEP:
@@ -1623,10 +1720,18 @@ def shell_write_targets(command: str) -> List[str]:
                 wrapped = True
             else:
                 name, args, cmd_pos, wrapped = word.rsplit("/", 1)[-1], [], False, False
+                raw_args = []
     flush()
     if python_ran:
         base = next(iter(py_dirs)) if len(py_dirs) == 1 else None
-        targets.extend(_in_dir(word, base) for word in _py_targets(command, bodies))
+        if main:
+            source = sources[0] if python_runs == 1 and len(sources) == 1 else None
+            words = _py_targets(command, source)
+            if (words or targets) and _PY_METHOD_WRITE_RE.search(command):
+                words.append(UNKNOWN_TARGET)
+        else:
+            words = [m.group(2) or UNKNOWN_TARGET for m in _PY_WRITE_RE.finditer(command)]
+        targets.extend(_in_dir(word, base) for word in words)
     return targets
 
 
@@ -2576,7 +2681,7 @@ class _Guard:
             return None
         cwd = self.event.get("cwd") or os.getcwd()
         repo = repo_under_test(cwd) if outside_repo_ok else None
-        for raw in shell_write_targets(command):
+        for raw in shell_write_targets(command, main=not self.event.get("is_subagent")):
             target = self._expand_target(raw)
             if target is None:
                 return raw  # `$var`, `$(...)`, backticks: a redirect to a non-/dev target
