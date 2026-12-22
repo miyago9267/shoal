@@ -41,8 +41,8 @@ reports only primary paths and the pending/committed sidecars plus backups for
 replaced targets; it creates none.
 
 An explicit Astra main session is a zero-write, session-only preference. The
-user starts it with `gpt-6.3-astra`, `high` main and Plan effort, and one optional
-child; the default root config is GPT-6 Luna/max with Plan xhigh. Without a
+user starts it with `gpt-6.3-astra`, `high` main and Plan effort, and no fixed
+child cap; the default root config is GPT-6 Luna/max with Plan xhigh. Without a
 root override, automatic routing sends everyday implementation to the
 installed Sol `executor` (fast, chosen for cost and speed) and judgment and gate
 work to the Astra `verifier`, `plan-critic`, `security-*`, `researcher`, and
