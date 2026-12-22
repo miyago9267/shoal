@@ -937,9 +937,8 @@ class NativeHomeAndReceiptTests(unittest.TestCase):
             config.write_text(text.replace(old, "max_concurrent_threads_per_session = 1000"), encoding="utf-8")
 
             self.assertIsNone(validate_stage_layout(active, active_home=True))
-            with mock.patch.object(
-                stage_smoke_home,
-                "publish_no_replace",
+            with patch(
+                "stage_smoke_home.publish_no_replace",
                 new=publish_no_replace_fixture,
             ):
                 materialize(active, root / "staged")
