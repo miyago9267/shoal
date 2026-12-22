@@ -76,6 +76,9 @@ Claude host，用來把 `security-reviewer` 換成 `claude-mythos-5-2`。
 Miyago 2026-11-14 決定：Mythos 寫進 shoal 預設，但不是每個人都有，所以要能退回。
 security role 退回 opus，frontier role（plan-critic）退回 fable。
 
+2026-12-22 更新：`plan-critic` 移出 `[probe.roles]`，dist 改為 opus / high；探測只剩
+`security-reviewer`。本節其他關於 `plan-critic` 的內容保留為當時的決定。
+
 - D8 claude binding 新增 `[probe.roles]`：role -> 候選模型清單。目前
   `security-reviewer`、`plan-critic` 為 `["claude-mythos-5-2"]`；`security-executor`
   維持 Non-goal，不升級。dist 不變，仍是 opus 與 fable。

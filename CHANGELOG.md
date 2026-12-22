@@ -5,6 +5,10 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 的 `plan-critic` 改用 opus、effort high，並從 `[probe.roles]` 移除（`--update`
+  不再升級成 Mythos）。依據是 2026-12-22 一張第三方性價比圖的目測約略值：Opus 5.6
+  High 61 分、每題 $2.2，Fable 5.2 Medium 54 分、$4.6。圖未標明測驗名稱與重複次數，
+  shoal 沒有量過 plan-critic；Mythos 5.2 與 Fable 5.2 同級是推論。claude 升 3.15.4-beta。
 - Claude 的 `verifier` 與 `security-executor` 改用 sonnet（effort 維持 medium）。
   2026-12-22 量測：security-executor 一題各 3 次都全過、費用 0.22 對 0.40；
   verifier 的已知缺陷召回看不出差距、費用 0.37 對 0.86。`security-reviewer`

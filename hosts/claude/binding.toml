@@ -91,7 +91,9 @@ model = "haiku"
 effort = "medium"
 
 [roles.plan-critic]
-effort = "medium"
+effort = "high"
+# pin：frontier tier 的規則選 fable；2026-12-22 依第三方性價比圖的目測值（Opus 5.6 High 61 分、$2.2／題，Fable 5.2 Medium 54 分、$4.6／題；圖未標測驗名稱與次數，shoal 未量過）改用 opus。
+model = "opus"
 
 [roles.verifier]
 effort = "medium"
@@ -121,8 +123,7 @@ access = "read-only"
 effort = "low"
 
 # 安裝時探測（shoal_install.py --update）：清單中第一個可用的模型取代 dist 的 model；都不可用就沿用 dist。
-# 直接從 marketplace 安裝、沒跑 --update 的人不會探測，用的就是 dist（security-reviewer 是 opus、plan-critic 是 fable）。
+# 直接從 marketplace 安裝、沒跑 --update 的人不會探測，用的就是 dist（security-reviewer 是 opus）。
 # Mythos 需要 CVP 等驗證計畫；security-reviewer 掉回 opus 而不是 fable（fable 會擋多數資安請求）。
 [probe.roles]
 security-reviewer = ["claude-mythos-5-2"]
-plan-critic = ["claude-mythos-5-2"]

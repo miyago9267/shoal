@@ -1,8 +1,8 @@
 ---
 name: plan-critic
 description: Read-only fresh-context review of one stable Plan envelope or execution slice before approval. Returns bare READY or structured REVISE and never executes, writes, or fixes.
-model: claude-fable-5-2
-effort: medium
+model: opus
+effort: high
 tools: Read, Glob, Grep
 ---
 
