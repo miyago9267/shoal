@@ -134,7 +134,7 @@ def _config_text_edit(c: Ctx) -> None:
     config = c.home / "config.toml"
     text = config.read_text()
     assert "max_concurrent_threads_per_session = 3" in text
-    config.write_text(text.replace("max_concurrent_threads_per_session = 3", "max_concurrent_threads_per_session = 2"))
+    config.write_text(text.replace("max_concurrent_threads_per_session = 3", "max_concurrent_threads_per_session = 0"))
 
 
 def _legacy(**fields) -> object:

@@ -23,7 +23,8 @@ Shoal owns the orchestration contract, not the user's main-session model
 preference. Fresh homes default to GPT-6 Luna/max with xhigh Plan reasoning;
 existing model and effort choices are preserved and may be changed later.
 
-- The value is child concurrency: one root plus up to three children. Do not
+- The value is child concurrency (root excluded). It is a user preference: the
+  installer writes 3 when unset and preserves any positive integer. Do not
   emit `features.multi_agent_v2`, adapter namespace/metadata keys, or
   `agents.max_threads`.
 - The native manifest is exactly `executor`, `applier`,
@@ -70,7 +71,9 @@ in both target maps. Every non-config target fingerprint and original-byte
 record must match; missing, stale, extra, malformed, or unowned state aborts
 before writes. A trusted Codex hook may append `[hooks.state]` to
 `config.toml`: that is accepted only when the owned routing projection is
-unchanged. Conflicting `[agents]` values and extra V2 keys abort as well.
+unchanged. Invalid or conflicting `[agents]` values and extra V2 keys abort as
+well. `max_concurrent_threads_per_session` is a user preference: any positive
+integer is preserved, and changing it does not make the sidecar stale.
 Unrelated config and custom same-name role bytes remain untouched.
 
 The installer refuses disabled or scalar legacy V2 forms, inline/dotted forms,

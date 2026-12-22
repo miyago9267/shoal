@@ -103,8 +103,7 @@ decision，不是通用的 intelligence ranking。歷史 benchmark 與 bar chart
 ```bash
 codex --model <strong-model> \
   -c model_reasoning_effort="high" \
-  -c plan_mode_reasoning_effort="high" \
-  -c agents.max_concurrent_threads_per_session=1
+  -c plan_mode_reasoning_effort="high"
 ```
 
 `astra-thinking` 讓 Astra 負責 synthesis、planning 與難判斷；mechanical 和

@@ -84,6 +84,18 @@ class NativeTemplateTests(unittest.TestCase):
         errors, _ = validate_agents_config(config)
         self.assertTrue(any("unsupported inline role" in item for item in errors))
 
+    def test_validator_accepts_any_positive_concurrency(self) -> None:
+        features = {"default_mode_request_user_input": True}
+        for value in (1, 3, 9, 1000):
+            with self.subTest(value=value):
+                config = {"features": features, "agents": {"max_concurrent_threads_per_session": value}}
+                self.assertEqual(validate_agents_config(config), ([], []))
+        for value in (0, -1, True, "3", None):
+            with self.subTest(value=value):
+                config = {"features": features, "agents": {"max_concurrent_threads_per_session": value}}
+                errors, _ = validate_agents_config(config)
+                self.assertTrue(any("positive integer" in item for item in errors))
+
     def test_runbook_names_the_native_smoke_flow(self) -> None:
         runbook = (ROOT / "install" / "AGENT-INSTALL.md").read_text(encoding="utf-8")
         self.assertTrue((ROOT / "install" / "stage_smoke_home.py").is_file())

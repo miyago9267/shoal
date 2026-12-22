@@ -43,8 +43,10 @@ from hook_registration import (
     windows_compatibility_warnings,
 )
 from validate_agents import (
+    AGENTS_CONCURRENCY_DEFAULT,
     AGENTS_CONCURRENCY_KEY,
     ROLES,
+    is_valid_concurrency,
     validate_agent,
     validate_agents_config,
     validate_dir,
@@ -368,23 +370,26 @@ def merge_config_text(
             raise InstallAbort("legacy V2 migration requires committed installer provenance")
     canonical_agents = set(agents) == {AGENTS_CONCURRENCY_KEY}
     legacy_agents = set(agents) == OLD_V2_KEYS
-    if canonical_agents and (
-        type(agents.get(AGENTS_CONCURRENCY_KEY)) is not int
-        or agents[AGENTS_CONCURRENCY_KEY] != 3
-    ):
-        raise InstallAbort(
-            "agents.max_concurrent_threads_per_session conflicts with native child concurrency 3"
-        )
+    if canonical_agents and not is_valid_concurrency(agents[AGENTS_CONCURRENCY_KEY]):
+        raise InstallAbort("agents.max_concurrent_threads_per_session must be a positive integer")
     if legacy_agents:
         if agents.get("enabled") is not True:
             raise InstallAbort("agents.enabled conflicts with native migration")
         if agents.get("max_concurrent_threads_per_session") != 3:
             raise InstallAbort("agents.max_concurrent_threads_per_session conflicts with native child concurrency 3")
     root_concurrency = config.get(AGENTS_CONCURRENCY_KEY)
-    if root_concurrency is not None and (type(root_concurrency) is not int or root_concurrency != 3):
-        raise InstallAbort(
-            "legacy root max_concurrent_threads_per_session conflicts with native child concurrency 3"
-        )
+    if root_concurrency is not None:
+        if not is_valid_concurrency(root_concurrency):
+            raise InstallAbort("legacy root max_concurrent_threads_per_session must be a positive integer")
+        if agents and root_concurrency != agents[AGENTS_CONCURRENCY_KEY]:
+            raise InstallAbort(
+                "legacy root max_concurrent_threads_per_session conflicts with "
+                "agents.max_concurrent_threads_per_session"
+            )
+    concurrency = agents.get(
+        AGENTS_CONCURRENCY_KEY,
+        AGENTS_CONCURRENCY_DEFAULT if root_concurrency is None else root_concurrency,
+    )
     if features.get("multi_agent") is True and "features.multi_agent" not in owned_legacy:
         raise InstallAbort("legacy_key_unowned: features.multi_agent")
 
@@ -416,8 +421,8 @@ def merge_config_text(
     if AGENTS_CONCURRENCY_KEY in config:
         lines = _remove_root_key(lines, AGENTS_CONCURRENCY_KEY)
         notes.append("migrated root child concurrency to the agents table")
-    lines = _set_table_key(lines, "agents", AGENTS_CONCURRENCY_KEY, "3", nl)
-    notes.append("normalized agents child concurrency to 3")
+    lines = _set_table_key(lines, "agents", AGENTS_CONCURRENCY_KEY, str(concurrency), nl)
+    notes.append(f"agents child concurrency is {concurrency}")
     result = "".join(lines)
     try:
         tomllib.loads(result)
@@ -848,13 +853,21 @@ def _routing_projection(config: dict, owned_legacy: frozenset[str]) -> dict[str,
 
     The main-session model and effort settings are user preferences. Shoal
     supplies defaults when absent but does not claim ownership of them.
+    The child concurrency value is a preference too: every valid value
+    projects alike, so only a missing or invalid one counts as drift.
     """
+    def value_of(path: str) -> tuple[bool, object | None]:
+        present, value = _config_value(config, path)
+        if path == f"agents.{AGENTS_CONCURRENCY_KEY}" and is_valid_concurrency(value):
+            value = "user preference"
+        elif path == "agents" and isinstance(value, dict) and is_valid_concurrency(value.get(AGENTS_CONCURRENCY_KEY)):
+            value = {**value, AGENTS_CONCURRENCY_KEY: "user preference"}
+        return present, value
+
     return {
-        "agents": _config_value(config, "agents"),
-        "legacy_v2": _config_value(config, "features.multi_agent_v2"),
-        "owned_legacy": tuple(
-            (path, _config_value(config, path)) for path in sorted(owned_legacy)
-        ),
+        "agents": value_of("agents"),
+        "legacy_v2": value_of("features.multi_agent_v2"),
+        "owned_legacy": tuple((path, value_of(path)) for path in sorted(owned_legacy)),
     }
 
 

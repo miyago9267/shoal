@@ -33,9 +33,9 @@ from hook_registration import (
 )
 from validate_agents import (
     AGENTS_CONCURRENCY_KEY,
-    AGENTS_CONCURRENCY_RECOMMENDED,
     ROLES,
     validate_dir,
+    is_valid_concurrency,
 )
 
 HASHED_TOP_LEVEL = frozenset({
@@ -84,9 +84,9 @@ def project_config_bytes(content: bytes) -> bytes:
     agents = config.get("agents", {})
     if not isinstance(agents, dict):
         raise StageError("agents must be a role table")
-    if set(agents) != {AGENTS_CONCURRENCY_KEY} or type(
+    if set(agents) != {AGENTS_CONCURRENCY_KEY} or not is_valid_concurrency(
         agents.get(AGENTS_CONCURRENCY_KEY)
-    ) is not int or agents[AGENTS_CONCURRENCY_KEY] != AGENTS_CONCURRENCY_RECOMMENDED:
+    ):
         raise StageError("required agents child concurrency config is unavailable")
     if AGENTS_CONCURRENCY_KEY in config:
         raise StageError("legacy root concurrency config is unavailable")

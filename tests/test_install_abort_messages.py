@@ -69,11 +69,18 @@ class AbortMessageTests(unittest.TestCase):
                           "[features.multi_agent_v2]\nenabled = true\nmax_concurrent_threads_per_session = 4\n")
         self.assertAborts("legacy_key_unowned: features.multi_agent", merge, "[features]\nmulti_agent = true\n")
         self.assertAborts(
-            "legacy root max_concurrent_threads_per_session conflicts with native child concurrency 3",
-            merge, "max_concurrent_threads_per_session = 9\n")
+            "legacy root max_concurrent_threads_per_session must be a positive integer",
+            merge, "max_concurrent_threads_per_session = 0\n")
+        self.assertAborts(
+            "legacy root max_concurrent_threads_per_session conflicts with "
+            "agents.max_concurrent_threads_per_session",
+            merge, "max_concurrent_threads_per_session = 9\n[agents]\nmax_concurrent_threads_per_session = 3\n")
+        self.assertAborts(
+            "agents.max_concurrent_threads_per_session must be a positive integer",
+            merge, "[agents]\nmax_concurrent_threads_per_session = 0\n")
         self.assertAborts(
             "agents.max_concurrent_threads_per_session conflicts with native child concurrency 3",
-            merge, "[agents]\nmax_concurrent_threads_per_session = 9\n")
+            merge, "[agents]\nenabled = true\nmax_concurrent_threads_per_session = 9\n")
         with self.assertRaises(installer.InstallAbort) as ctx:
             merge("not = [valid\n")
         self.assertTrue(str(ctx.exception).startswith("existing config.toml is invalid TOML: "))

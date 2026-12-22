@@ -20,6 +20,8 @@ default_mode_request_user_input = true
 ```
 
 The value is child concurrency, so three permits the root plus three children.
+It is a user preference: a fresh install writes 3, any existing positive integer
+is preserved with no upper bound, and zero, negative or non-integer values abort.
 The native decision-card feature is enabled so Default mode can expose the
 same bounded `request_user_input` interaction used by Plan mode.
 The root model, reasoning effort, and Plan-mode effort are user preferences:
