@@ -89,6 +89,8 @@ model = "haiku"
 
 [roles.executor]
 effort = "medium"
+# pin：standard tier 的規則選 sonnet；2026-12-22 Miyago 改為能力優先（能力 > 速度 > 成本），改用 opus。
+model = "opus"
 
 [roles.plan-critic]
 effort = "high"
@@ -96,17 +98,13 @@ effort = "high"
 model = "opus"
 
 [roles.verifier]
-effort = "medium"
-# pin：strong tier 的規則選 opus；2026-12-22 量測已知缺陷召回看不出差距、費用 0.37 對 0.86，改用 sonnet。
-model = "sonnet"
+effort = "high"
 
 [roles.security-reviewer]
 effort = "high"
 
 [roles.security-executor]
-effort = "medium"
-# pin：strong tier 的規則選 opus；2026-12-22 量測 v2-e 一題各 3 次都全過、費用 0.22 對 0.40，改用 sonnet。
-model = "sonnet"
+effort = "high"
 
 [roles.watcher]
 effort = "low"

@@ -5,6 +5,12 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 的 `executor` 改用 opus / medium，`verifier` 與 `security-executor` 改用
+  opus / high，取代同日 #64 的成本優先判斷。依據是 Miyago 2026-12-22 將選模優先序
+  改為能力 > 速度 > 成本（Max 方案額度用不完）。Artificial Analysis Intelligence
+  Index 圖上目測約略值：Opus 5.6 medium 59、high 61，Sonnet 5.6 medium 49。shoal 自己的
+  量測（shoal-bench `bench/ab/results/role-models-2026-12-22.md`）沒有量出三個 role 的
+  品質差距，executor 平均秒數 opus-medium 43、sonnet-medium 33。claude 升 3.15.5-beta。
 - Claude 的 `plan-critic` 改用 opus、effort high，並從 `[probe.roles]` 移除（`--update`
   不再升級成 Mythos）。依據是 2026-12-22 一張第三方性價比圖的目測約略值：Opus 5.6
   High 61 分、每題 $2.2，Fable 5.2 Medium 54 分、$4.6。圖未標明測驗名稱與重複次數，

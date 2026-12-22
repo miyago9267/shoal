@@ -40,11 +40,11 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
 |---|---|---|---|---|---|
 | `scout` | — | haiku | low | 唯讀 | 不需判斷的查找 |
 | `applier` | `mech-executor` | sonnet | low | 可寫 | 照完整規格套用，不做決定 |
-| `executor` | — | sonnet | medium | 可寫 | 需要判斷的實作 |
+| `executor` | — | opus | medium | 可寫 | 需要判斷的實作 |
 | `plan-critic` | `plan-verifier` | opus | high | 唯讀 | Plan 的補漏與把關 |
-| `verifier` | — | opus | medium | 可跑不可寫 | 完成後獨立驗證 |
+| `verifier` | — | opus | high | 可跑不可寫 | 完成後獨立驗證 |
 | `security-reviewer` | — | opus | high | 唯讀加 web | 核准前安全分析 |
-| `security-executor` | — | opus | medium | 可寫 | 核准後安全實作 |
+| `security-executor` | — | opus | high | 可寫 | 核准後安全實作 |
 | `watcher` | 新增 | haiku | low | 可跑不可寫 | 在背景盯指令、build、測試、CI 到結束，回摘要 |
 | `researcher` | 新增 | opus | high | 唯讀加 web | 論文、外部文件、上游專案分析 |
 
@@ -180,6 +180,8 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
   role。補漏條款是 core contract 條款，會出現在所有使用 core contract 的 host。
 - **D13**：`plan-critic` 維持 fable / medium。Fable 不負責寫 Plan。
   2026-12-22 起由 opus / high 取代（依第三方性價比圖目測值，shoal 未量過）。
+  2026-12-22 起 `executor` 改為 opus / medium，`verifier`、`security-executor` 改為
+  opus / high（能力優先）。
 - **D14**：`Explore` 從 `named_roles` 與路由條款移除，只保留覆寫檔。
 
 - **D15**：修 bug 不另設 role，用 T1 的標籤表示用途。原因：model 與權限和

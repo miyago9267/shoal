@@ -74,7 +74,7 @@
   <text x="66" y="452" class="mono fg">executor</text>
   <rect x="280" y="434" width="83" height="26" rx="13" class="blue"/><text x="291" y="452" class="pill">standard</text>
   <text x="398" y="452" class="small fg">write</text>
-  <text x="558" y="452" class="cell fg">sonnet</text>
+  <text x="558" y="452" class="cell fg">opus</text>
   <text x="718" y="452" class="cell fg">gpt-6.2-sol</text>
   <text x="878" y="452" class="cell fg">gemini-pro</text>
   <text x="1038" y="452" class="cell fg">gpt-5.6-luna</text>
