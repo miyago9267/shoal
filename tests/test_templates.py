@@ -96,6 +96,26 @@ class NativeTemplateTests(unittest.TestCase):
                 errors, _ = validate_agents_config(config)
                 self.assertTrue(any("positive integer" in item for item in errors))
 
+    def test_astra_mode_carries_no_call_or_wall_budget(self) -> None:
+        sources = (
+            "prompts/hosts/codex/policy-addenda/orchestration.md",
+            "templates/agents-md.orchestration.md",
+            "plugins/codex/skills/shoal-orchestration/references/orchestration-policy.md",
+            "plugins/codex/skills/shoal-orchestration/agents/openai.yaml",
+            "hosts/codex/src/config.snippet.toml",
+            "templates/config.snippet.toml",
+            "hosts/codex/README.md",
+            "hosts/codex/README.zh-TW.md",
+            "hosts/codex/README.zh-CN.md",
+            "docs/design.md",
+            "docs/install/codex.md",
+        )
+        for source in sources:
+            text = (ROOT / source).read_text(encoding="utf-8")
+            for budget in ("max_tool_calls=12", "max_wall_seconds=300", "12-call", "300-second"):
+                with self.subTest(source=source, budget=budget):
+                    self.assertNotIn(budget, text)
+
     def test_runbook_names_the_native_smoke_flow(self) -> None:
         runbook = (ROOT / "install" / "AGENT-INSTALL.md").read_text(encoding="utf-8")
         self.assertTrue((ROOT / "install" / "stage_smoke_home.py").is_file())

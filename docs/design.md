@@ -41,15 +41,13 @@ reports only primary paths and the pending/committed sidecars plus backups for
 replaced targets; it creates none.
 
 An explicit Astra main session is a zero-write, session-only preference. The
-user starts it with `gpt-6.3-astra`, `high` main and Plan effort, and one optional
-child; the default root config is GPT-6 Luna/max with Plan xhigh. Without a
+user starts it with `gpt-6.3-astra`, `high` main and Plan effort, and no fixed
+child cap; the default root config is GPT-6 Luna/max with Plan xhigh. Without a
 root override, automatic routing sends everyday implementation to the
 installed Sol `executor` (fast, chosen for cost and speed) and judgment and gate
 work to the Astra `verifier`, `plan-critic`, `security-*`, `researcher`, and
 `sol-executor` roles, while routine and mechanical work stays on the installed
-Luna roles (`scout`, `applier`, `watcher`). The
-prompt's `max_tool_calls=12` and `max_wall_seconds=300` values are advisory
-usage guards, not provider quota enforcement. Invalid or unavailable Astra
+Luna roles (`scout`, `applier`, `watcher`). Invalid or unavailable Astra
 activation fails closed before task work; a separately started no-flags session
 returns to the normal root Luna policy. `plan-critic` uses GPT-6.3 Astra/high;
 all approval, security, release, and fresh-verifier boundaries remain intact.
