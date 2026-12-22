@@ -240,11 +240,11 @@ class CalibrationTests(unittest.TestCase):
         "claude": {
             "scout": "haiku",  # [roles.scout].model 的 pin，不是 tier pin
             "applier": "haiku",
-            "executor": "sonnet",
+            "executor": "opus",  # [roles.executor].model 的 pin
             "plan-critic": "opus",  # [roles.plan-critic].model 的 pin
-            "verifier": "sonnet",  # [roles.verifier].model 的 pin
+            "verifier": "opus",
             "security-reviewer": "opus",
-            "security-executor": "sonnet",  # [roles.security-executor].model 的 pin
+            "security-executor": "opus",
         },
         "codex": {
             "scout": "gpt-6-luna",
@@ -337,8 +337,8 @@ class CliOverrideTests(unittest.TestCase):
         result = self.check()
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("host claude", result.stderr)
-        # scout 與 applier 都 pin 在 haiku，所以第一個解不出來的是 executor
-        self.assertIn("role executor", result.stderr)
+        # scout、applier、executor、plan-critic 都有 model pin，所以第一個解不出來的是 verifier
+        self.assertIn("role verifier", result.stderr)
 
     def test_explain_fails_the_same_way(self) -> None:
         self.edit(self.binding, '"anthropic/opus" = "opus"\n', "")
@@ -390,6 +390,8 @@ class CliOverrideTests(unittest.TestCase):
         self.assertIn("結果：sonnet（手動指定 [roles.security-reviewer].model）", block)
 
     def test_tier_pin_overrides_the_rule(self) -> None:
+        # role pin 優先於 tier pin；先拿掉 executor 的 pin
+        self.edit(self.binding, 'model = "opus"\n\n[roles.plan-critic]', "\n[roles.plan-critic]")
         self.edit(
             self.binding,
             "[roles.scout]\n",
@@ -423,13 +425,13 @@ class ExplainTests(unittest.TestCase):
 
     def test_claude_explain_shows_candidates_exclusions_and_result(self) -> None:
         out = self.explain("claude")
-        # scout 與 applier 是手動 pin，不走規則；選模過程看 standard tier 的 executor
+        # scout、applier、executor 是手動 pin，不走規則；選模過程看 strong tier 的 researcher
         applier = out.split("applier  tier=fast")[1].split("\n\n")[0]
         self.assertIn("結果：haiku（手動指定 [roles.applier].model）", applier)
-        mech = out.split("executor  tier=standard")[1].split("\n\n")[0]
-        self.assertIn("capability 1 低於 standard 門檻 3", mech)
-        self.assertRegex(mech, r"(?m)^  \* anthropic/sonnet +capability=3 cost=2$")
-        self.assertIn("結果：sonnet（resolver 選出 anthropic/sonnet）", mech)
+        ruled = out.split("researcher  tier=strong")[1].split("\n\n")[0]
+        self.assertIn("capability 1 低於 strong 門檻 4", ruled)
+        self.assertRegex(ruled, r"(?m)^  \* anthropic/opus +capability=4 cost=4$")
+        self.assertIn("結果：opus（resolver 選出 anthropic/opus）", ruled)
         scout = out.split("scout  tier=fast")[1].split("\n\n")[0]
         self.assertIn("結果：haiku（手動指定 [roles.scout].model）", scout)
         security = out.split("security-reviewer  tier=strong  security=true")[1].split(
@@ -531,9 +533,10 @@ class SwapModelMutationTests(unittest.TestCase):
         self.assertEqual(
             set(changed),
             {
-                # verifier 與 security-executor 有 model pin，不跟著規則換
+                "agents/verifier.md",
                 "agents/researcher.md",
                 "agents/security-reviewer.md",
+                "agents/security-executor.md",
             },
         )
         for _, after in changed.values():
