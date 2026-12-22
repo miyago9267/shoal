@@ -3,7 +3,7 @@ title: guard 改用「宣告直接做」，分類來源變為可選
 status: approved
 approved_by: Miyago (2026-10-12)
 created: 2026-10-12
-updated: 2026-11-19
+updated: 2026-12-22
 ---
 
 <!-- markdownlint-disable MD025 -->
@@ -105,6 +105,36 @@ main 補一行 `: shoal-direct` 後照樣自己改，只有 1 次改成派工。
   時 main 有 160/165 次自己送 `: shoal-direct` 宣告後照改，只有 1 次改派工；R1 advise
   時 24 次 run 只派工 1 次。自我宣告的出口等於沒有出口，而 Miyago 要把 main 的注意力
   留給討論（2026-11-19 決定），所以拿掉出口。
+
+- **M15（`small` 模式，選用）**：Miyago 2026-12-22 核准。`SHOAL_GUARD_R1=small` 只在 claude
+  有效，其他 host 設這個值時用該 host 的預設；各 host 的預設都不變。While 模式是 `small`，
+  規則與 `strict` 相同，另外多一個出口：when main 呼叫改檔工具，the guard shall 在以下條件
+  全部成立時放行並記 rule `small`，任一不成立就 deny：
+  1. 工具是 `Edit`，且不是 `replace_all`。`Write`、`MultiEdit`、`NotebookEdit` 與 shell
+     寫檔不走這個出口。
+  2. 目標（解開 symlink 後）是已存在、被 git 追蹤的一般檔案。查詢失敗或逾時視為不成立。
+  3. 同一回合只有一個這樣的檔案。
+  4. 同一回合累計不超過 20 行。每次 `Edit` 以 `old_string` 與 `new_string` 行數較大者計，
+     在放行時累加；讀不到內容就 deny。
+  5. 目標不是敏感檔：hook 與 guard 程式、agent 權限與設定檔、CI 設定、資料庫遷移、
+     憑證與認證相關檔案。清單寫在 guard 的常數，並列在 `docs/guard.md`。
+
+  放行的小改算 B2 的 change，回合結束前要有檢查，否則由既有的 STOP 規則擋下。
+  deny 訊息（en／zh-TW）說明不成立的是哪一條，並列出派工與 `#direct` 兩個出口。
+  `#direct`、`SHOAL_GUARD_DIRECT=1`、已派出可寫 role、豁免路徑與文字文件的行為不變。
+  依據：近 14 天 79 次 `applier` 中有 27 次是單檔、只用 `Edit`、20 行以內。`declare` 的教訓是
+  自我宣告沒有約束力，所以條件全部由 guard 從事件與檔案狀態判斷。
+
+- **M16（shell 寫檔目標的判讀，所有模式）**：2026-11-24 至 12-22 對話紀錄裡的 27 次
+  「目標未知」deny，全是 Python 寫檔，其中約 15 次目標是寫死在變數裡的 `.md`。
+  1. When Python 寫檔的目標是變數，且該變數在整段指令裡的每一次綁定都是單一字串常值
+     （含 `Path('...')`、`pathlib.Path('...')`），the guard shall 用那些常值當目標，
+     多個就全部回報。只要有一次綁定不是常值（`sys.argv`、串接、f-string、迴圈變數、
+     參數、`with ... as` 等），仍回報未知目標並照舊 deny。
+  2. When main 的 shell 指令寫入的每個目標都已知，且是文字文件（與 R1 的副檔名清單相同）
+     或豁免路徑，the guard shall 放行並記 rule `text`，與 `Edit` 改文字文件一致，不算 change。
+
+  Python 與 TypeScript mirror 的判讀結果相同。E1（verify 類 role）的行為不因第 2 點放寬。
 
 ## Decisions
 

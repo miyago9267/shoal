@@ -5,6 +5,9 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- guard 新增選用模式 `SHOAL_GUARD_R1=small`（只有 Claude，guard-declared-direct M15）：main 可用
+  `Edit` 對單一 git 追蹤的非敏感檔做每回合累計 20 行以內的小改，其餘同 `strict`；各 host 預設不變。
+- main 的 shell 寫入目標全是文字文件或豁免路徑時放行（rule `text`），Python 寫檔目標的常值變數會解出來（M16）。
 - Claude 的 `executor` 改用 opus / medium，`verifier` 與 `security-executor` 改用
   opus / high，取代同日 #64 的成本優先判斷。依據是 Miyago 2026-12-22 將選模優先序
   改為能力 > 速度 > 成本（Max 方案額度用不完）。Artificial Analysis Intelligence

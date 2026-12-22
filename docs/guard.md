@@ -194,12 +194,52 @@ M14），`SHOAL_GUARD_R1=declare` 可手動選用。
 | `strict` | Claude（2026-11-19 起，guard-declared-direct M14）、Codex（3.3.0 起）、Grok、agy、OpenCode（3.6.0 起） | enforce 時 deny，除非本輪有：已派出的 write role，或使用者的 `#direct`（或 `SHOAL_GUARD_DIRECT=1`），或目標在豁免路徑。`: shoal-direct ...` 只是普通的空指令（不寫 state、不寫 log、不放行），分類檔（包含 `parent_local`）沒有作用。訊息只列兩個出口：派 `executor`／`applier`，或請使用者加 `#direct`。shadow 記 `would_deny` |
 | `declare` | 以 `SHOAL_GUARD_R1=declare` 選用（Claude 2026-10-25 起曾是預設，2026-11-19 起改 `strict`） | enforce 時 deny，除非本輪有：已派出的 write role、使用者的 `#direct` 或 `SHOAL_GUARD_DIRECT=1`、main 的宣告（下一節），或分類檔的 `role` 是 `parent_local`。沒有分類檔、或其他 `role`，都不影響結果。shadow 記 `would_deny` |
 | `classified` | 無（可選；3.6.0 前的 OpenCode 預設） | 3.1.0 的規則：只有分類檔把本輪標成 `judgment` 或 `mechanical` 時才擋（Claude：deny；其他 host 只提醒） |
+| `small` | 以 `SHOAL_GUARD_R1=small` 選用，只有 Claude 有效（其他 host 落回自己的預設） | 與 `strict` 相同，另有一個小改出口（下面「小改出口」，guard-declared-direct M15） |
 | `off` | 無 | 關掉 R1 與 G5。硬規則（LEAF、VERIFY_EDIT）、G4、R2 不受影響 |
 
 未設定、空字串、無法辨識的值，或在不能閘控的 host 上設 `strict`／`declare`，都用該 host 的預設
 （五個 host 都是 `strict`，Claude 自 2026-11-19 起；3.6.0 前 OpenCode 是 `classified`）。
 `declare`、`classified`、`off` 的行為與 3.2.1 相同。
 被 deny 的改檔與 shell 寫檔不計入 R2 的檔案數，也不會在同一次呼叫送出 R2 提醒。
+
+### 小改出口：`SHOAL_GUARD_R1=small`
+
+main 的改檔呼叫在以下條件全部成立時放行，log 記 rule `small`；任一不成立就 deny，訊息指出是哪一條，並列出派工與
+`#direct` 兩個出口：
+
+1. 工具是 `Edit`，且沒有 `replace_all`。`Write`、`MultiEdit`、`NotebookEdit` 與 shell 寫檔不走這個出口。
+2. 目標（解開 symlink 後）是已存在、被 git 追蹤的一般檔案。查詢用 `git ls-files`（1 秒逾時、忽略 `GIT_*`
+   環境變數），失敗視為不成立。
+3. 同一回合只有一個這樣的檔案。
+4. 同一回合累計不超過 20 行，每次以 `old_string` 與 `new_string` 行數較大者計。放行時就累加，之後工具本身
+   失敗或被 chain 成員擋下也不退回。
+5. 目標不是敏感檔。
+
+放行的小改算 B2 的 change，回合結束前要有檢查。文字文件、豁免路徑、`#direct`、`SHOAL_GUARD_DIRECT=1`
+與已派出 write role 的行為不變，也不計入額度。
+
+敏感檔（不分大小寫，工具給的路徑與解開 symlink 後的路徑都比對；正本是 `hooks/shoal_guard.py` 的
+`SENSITIVE_*` 常數）：
+
+- 路徑中任一目錄是 `hooks`、`.githooks`、`.husky`、`guard`、`.claude`、`.claude-plugin`、`.codex`、`.gemini`、
+  `.antigravity`、`.grok`、`.opencode`、`.agents`、`.cursor`、`.github`、`.gitlab`、`.circleci`、`migrations`、
+  `migrate`、`secrets`、`.secrets`、`.ssh`，或目錄名含 `credential`、`secret`、`auth`。
+- `config/ai/` 之下的任何檔案（dotfile 的 agent 設定來源）。
+- 檔名開頭是 `.env`、`.gitlab-ci`、`jenkinsfile`、`azure-pipelines`、`cloudbuild`、`settings`、
+  `.pre-commit-config`、`opencode.json`、`.mcp.json`、`id_rsa`、`id_ed25519`、`.npmrc`、`.netrc`、`.pypirc`、
+  `.travis`、`.drone`、`bitbucket-pipelines`。
+- 副檔名是 `.env`、`.pem`、`.key`、`.p12`、`.pfx`、`.jks`、`.keystore`。
+- 檔名含 `credential`、`secret`、`auth`、`guard`、`hook`、`password`、`passwd`、`token`、`permission`。
+
+清單刻意偏寬（例如 `author.py`、`useHook.ts` 也會擋）。
+
+### main 的 shell 寫入文字文件
+
+所有 R1 模式下，main 的 shell 指令寫入的每個目標都已知，且是文字文件（副檔名同 R1）或豁免路徑時放行，
+log 記 rule `text`，不算 change。Python 寫檔的目標是變數、而該變數在整段指令裡的每次綁定都是單一字串常值
+（含 `Path('...')`）時，guard 用那些常值當目標。判讀偏保守：變數的任何一次出現不是常值綁定、
+`open(x, ...)`、`Path(x)`、`print(x)` 或 `x.read_text(` 這類讀寫呼叫，就當作目標未知（`-c` 程式裡字串中的
+同名字也算）。verify 類 role（E1）不因此放寬。
 
 ### subagent 改檔規則：`SHOAL_GUARD_SUBAGENT_WRITE`
 

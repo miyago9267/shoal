@@ -143,6 +143,29 @@
   {"command": "if t; then cd /tmp/x; fi; echo hi > f", "targets": ["f"]},
   {"command": "cd /tmp/x && cd sub && echo hi > f", "targets": ["f"]},
   {"command": "cd /tmp/x && cd $(foo) && echo hi > f", "targets": ["f"]},
-  {"command": "", "targets": []}
- ]
+  {"command": "", "targets": []},
+    {"command": "python3 - <<'EOF'\np = 'docs/a.md'\ns = open(p).read()\nopen(p, 'w').write(s.replace('p x', 'y'))\nEOF", "targets": ["docs/a.md"]},
+    {"command": "python3 - <<'EOF'\nfrom pathlib import Path\np = Path('a.md')\np.write_text(p.read_text())\nEOF", "targets": ["a.md"]},
+    {"command": "python3 - <<'EOF'\np = pathlib.Path(\"a.md\")\np.write_bytes(b'')\nEOF", "targets": ["a.md"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\npathlib.Path(p).write_text('x')\nEOF", "targets": ["a.md"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\nopen(p, 'w')\np = 'b.py'\nopen(p, 'w')\nEOF", "targets": ["a.md", "b.py", "a.md", "b.py"]},
+    {"command": "python3 -c \"p='a.md'; open(p,'w').write('x')\"", "targets": ["a.md"]},
+    {"command": "python3 - <<'EOF'\nimport sys\np = sys.argv[1]\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\np = sys.argv[1]\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md' + x\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = f'{d}.md'\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\nfor p in files:\n    open(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\nwith x as p:\n    open(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\ndef f(p):\n    open(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\np, q = sys.argv[1:]\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\np += '.py'\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\nif (p := g()):\n    open(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\nexec(code)\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\nfrom m import *\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\nopen(p, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\nopen('a.md' + ext, 'w')\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\ns = open('a.md').read()\nopen(out, 'w').write(s)\nEOF", "targets": ["$?"]},
+    {"command": "python3 - <<'EOF'\ns = open('a.md').read(); open('b.py', 'w').write(s)\nEOF", "targets": ["b.py"]},
+    {"command": "python3 - <<'EOF'\np = 'a.md'\nos.remove(p)\nEOF", "targets": ["$?"]}
+  ]
 }
