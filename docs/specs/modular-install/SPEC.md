@@ -130,6 +130,10 @@ marketplace 是否只快取子目錄需要查。GitHub release 每 host 一個 t
   `$(git rev-parse --git-common-dir)/shoal-guard/`、一檔一 session、
   `shoal-guard stage` 只 stage 自己的 hunk、標出 formatter-only diff）。可單獨當
   hook 使用；搭配 shoal 時只經 guard chain 接入。
+- **D8**（2026-12-22 owner）：Codex 的 `[agents].max_concurrent_threads_per_session`
+  與 model、effort 同屬使用者偏好。沒設定時寫 3，既有正整數（>=1，不設上限）原樣
+  保留，其他值中止；state 的 routing projection 不比對合法值的差異。root 層舊鍵搬進
+  `[agents]` 並保留值，兩處不同則中止。legacy 遷移條件與巢狀深度限制不變。
 
 ## Slices
 

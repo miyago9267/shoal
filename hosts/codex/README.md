@@ -109,8 +109,7 @@ session with launch-time overrides:
 ```bash
 codex --model gpt-6.3-astra \
   -c model_reasoning_effort="high" \
-  -c plan_mode_reasoning_effort="high" \
-  -c agents.max_concurrent_threads_per_session=1
+  -c plan_mode_reasoning_effort="high"
 ```
 
 The overrides are zero-write and session-only; the installed root Luna/Plan,

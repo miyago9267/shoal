@@ -214,12 +214,33 @@ class NativeConfigMergeTests(unittest.TestCase):
                     merge_config_text(text)
 
     def test_normalizes_child_domain_and_rejects_conflicts(self) -> None:
-        for value in (0, 8, 9, '"4"'):
+        for value in (0, -1, '"4"', "true", "1.5"):
             with self.subTest(value=value):
-                with self.assertRaises(InstallAbort):
-                    merge_config_text(f"[agents]\nmax_concurrent_threads_per_session = {value}\n")
-        with self.assertRaises(InstallAbort):
-            merge_config_text("[agents]\nmax_concurrent_threads_per_session = 2\n")
+                for text in (
+                    f"[agents]\nmax_concurrent_threads_per_session = {value}\n",
+                    f"max_concurrent_threads_per_session = {value}\n",
+                ):
+                    with self.assertRaises(InstallAbort):
+                        merge_config_text(text)
+
+    def test_existing_positive_concurrency_is_preserved(self) -> None:
+        for value in (1, 2, 8, 9, 1000):
+            for text in (
+                f"[agents]\nmax_concurrent_threads_per_session = {value}\n",
+                f"max_concurrent_threads_per_session = {value}\n",
+            ):
+                with self.subTest(text=text):
+                    rendered, _ = merge_config_text(text)
+                    data = tomllib.loads(rendered)
+                    self.assertEqual(data["agents"], {"max_concurrent_threads_per_session": value})
+                    self.assertNotIn("max_concurrent_threads_per_session", data)
+
+    def test_conflicting_root_and_agents_concurrency_aborts(self) -> None:
+        with self.assertRaisesRegex(InstallAbort, "legacy root"):
+            merge_config_text(
+                "max_concurrent_threads_per_session = 5\n"
+                "[agents]\nmax_concurrent_threads_per_session = 3\n"
+            )
 
     def test_migrates_legacy_root_concurrency_to_agents_table(self) -> None:
         rendered, _ = merge_config_text("max_concurrent_threads_per_session = 3\n")
@@ -1189,11 +1210,30 @@ class NativeInstallTests(unittest.TestCase):
             self.assertTrue(pending.is_file())
             self.assertEqual(json.loads(pending.read_text())["status"], "aborted")
 
+    def test_user_raised_concurrency_survives_reinstall(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory) / "home"
+            self.assertEqual(self.run_install(home), 0)
+            config = home / "config.toml"
+            config.write_text(config.read_text().replace(
+                "max_concurrent_threads_per_session = 3",
+                "max_concurrent_threads_per_session = 1000",
+            ))
+            for dry_run in (True, False, False, True):
+                with self.subTest(dry_run=dry_run):
+                    self.assertEqual(installer.install(
+                        source_root=ROOT, codex_home=home, dry_run=dry_run, check_codex=False,
+                    ), 0)
+                    self.assertEqual(
+                        tomllib.loads(config.read_text())["agents"],
+                        {"max_concurrent_threads_per_session": 1000},
+                    )
+
     def test_owned_routing_drift_aborts_without_installer_writes(self) -> None:
         mutations = {
             "agents": lambda text: text.replace(
                 "max_concurrent_threads_per_session = 3",
-                "max_concurrent_threads_per_session = 2",
+                "max_concurrent_threads_per_session = 0",
             ),
         }
         for name, mutate in mutations.items():

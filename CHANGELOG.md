@@ -5,6 +5,11 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Codex 的子代理並行上限改視為使用者偏好：`[agents].max_concurrent_threads_per_session`
+  沒設定時安裝器寫 3，既有的正整數原樣保留（不設上限），0、負數與非整數照舊中止；
+  安裝後改這個值不再讓重跑判定過期。Astra main-session mode 拿掉
+  `-c agents.max_concurrent_threads_per_session=1` 與單一子代理上限。codex 升
+  3.13.7-beta。
 - guard 新增選用模式 `SHOAL_GUARD_R1=small`（只有 Claude，guard-declared-direct
   M15）：main 可用 `Edit` 對單一 git 追蹤的非敏感檔做每回合累計 20 行以內的小改，
   其餘同 `strict`；各 host 預設不變。

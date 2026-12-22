@@ -67,8 +67,7 @@ Codex binding resolves for the strong tier; see
 ```bash
 codex --model <strong-model> \
   -c model_reasoning_effort="high" \
-  -c plan_mode_reasoning_effort="high" \
-  -c agents.max_concurrent_threads_per_session=1
+  -c plan_mode_reasoning_effort="high"
 ```
 
 This activation is zero-write and session-only. The prompt keeps Astra on
@@ -78,6 +77,10 @@ gates. `max_tool_calls=12` and `max_wall_seconds=300` are advisory limits, not
 a provider-enforced quota. An invalid override or unavailable Astra model must
 fail closed before task work; start a new session without the flags to return
 to the normal policy. No installer option enables this mode by default.
+
+Child count has no fixed cap: `[agents].max_concurrent_threads_per_session`
+decides it. The installer writes 3 when unset and preserves any positive integer
+you set, such as 1000.
 
 ## Confirmation boundary
 

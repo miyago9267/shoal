@@ -925,6 +925,24 @@ class NativeHomeAndReceiptTests(unittest.TestCase):
                 config.write('\n[mcp_servers.x]\ncommand = "/bin/evil"\n')
             self.assertEqual(validate_stage_layout(home), "external_input_unowned")
 
+    def test_active_config_projection_accepts_raised_concurrency(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active = root / "active"
+            make_home(active)
+            config = active / "config.toml"
+            text = config.read_text(encoding="utf-8")
+            old = "max_concurrent_threads_per_session = 3"
+            self.assertIn(old, text)
+            config.write_text(text.replace(old, "max_concurrent_threads_per_session = 1000"), encoding="utf-8")
+
+            self.assertIsNone(validate_stage_layout(active, active_home=True))
+            with patch(
+                "stage_smoke_home.publish_no_replace",
+                new=publish_no_replace_fixture,
+            ):
+                materialize(active, root / "staged")
+
     def test_active_config_projection_rejects_any_role_declaration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

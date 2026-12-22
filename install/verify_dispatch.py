@@ -26,9 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from install import codex_version_token, parse_codex_version
 from validate_agents import (
     AGENTS_CONCURRENCY_KEY,
-    AGENTS_CONCURRENCY_RECOMMENDED,
     ROLES,
     validate_agent,
+    is_valid_concurrency,
 )
 from stage_smoke_home import (
     StageError,
@@ -540,8 +540,7 @@ def validate_stage_layout(home: Path, *, active_home: bool = False) -> str | Non
         if (
             not isinstance(agents_config, dict)
             or set(agents_config) != {AGENTS_CONCURRENCY_KEY}
-            or type(agents_config.get(AGENTS_CONCURRENCY_KEY)) is not int
-            or agents_config[AGENTS_CONCURRENCY_KEY] != AGENTS_CONCURRENCY_RECOMMENDED
+            or not is_valid_concurrency(agents_config.get(AGENTS_CONCURRENCY_KEY))
             or AGENTS_CONCURRENCY_KEY in config
         ):
             return "role_layer_unapproved"

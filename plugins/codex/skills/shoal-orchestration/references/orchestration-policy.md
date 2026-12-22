@@ -1,5 +1,5 @@
 <!-- shoal-codex:begin -->
-<!-- shoal-codex v3.13.6-beta -->
+<!-- shoal-codex v3.13.7-beta -->
 <!-- markdownlint-disable-next-line MD041 -->
 ### Orchestration
 
@@ -77,16 +77,16 @@ The documented zero-write activation is:
 ```bash
 codex --model gpt-6.3-astra \
   -c model_reasoning_effort="high" \
-  -c plan_mode_reasoning_effort="high" \
-  -c agents.max_concurrent_threads_per_session=1
+  -c plan_mode_reasoning_effort="high"
 ```
 
 These are launch-time overrides; the base config, policy, role files, hooks,
 and installer state remain untouched. The prompt recommends named inputs, one
 sufficient pass, minimal research, and a stop at acceptance evidence. Treat
 `max_tool_calls=12` and `max_wall_seconds=300` as advisory limits, not a
-provider-enforced quota. The one-child cap is the only native concurrency
-guard in this mode.
+provider-enforced quota. Child count has no fixed cap; `[agents]` config
+decides it. Dispatch all independent, file-disjoint tasks at once; the
+dispatch brakes still apply.
 
 Use the installed `executor` (`gpt-6.2-sol`) for normal design, tool choice,
 interpretation, and bounded implementation: Sol is the fast, everyday coding

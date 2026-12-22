@@ -23,9 +23,7 @@ REQUIRED_KEYS = {"name", "description", "model", "model_reasoning_effort", "deve
 SANDBOX_MODES = {"read-only", "workspace-write", "danger-full-access"}
 WEB_SEARCH_MODES = {"disabled", "cached", "indexed", "live", "custom"}
 REASONING_EFFORTS = {"low", "medium", "high", "xhigh", "max"}
-AGENTS_CONCURRENCY_MIN = 1
-AGENTS_CONCURRENCY_MAX = 8
-AGENTS_CONCURRENCY_RECOMMENDED = 3
+AGENTS_CONCURRENCY_DEFAULT = 3
 AGENTS_CONCURRENCY_KEY = "max_concurrent_threads_per_session"
 
 
@@ -52,6 +50,11 @@ def validate_agent(data: dict) -> list[str]:
     return errors
 
 
+def is_valid_concurrency(value: object) -> bool:
+    """Child concurrency is a user preference: any positive integer, with no upper bound."""
+    return type(value) is int and value >= 1
+
+
 def validate_agents_config(config: dict) -> tuple[list[str], list[str]]:
     """Validate Codex's [agents] child concurrency setting."""
     errors: list[str] = []
@@ -69,13 +72,8 @@ def validate_agents_config(config: dict) -> tuple[list[str], list[str]]:
         return errors, warnings
     if set(agents) - {AGENTS_CONCURRENCY_KEY}:
         errors.append("agents table has unsupported inline role keys")
-    concurrency = agents.get(AGENTS_CONCURRENCY_KEY)
-    if type(concurrency) is not int or not AGENTS_CONCURRENCY_MIN <= concurrency <= AGENTS_CONCURRENCY_MAX:
-        errors.append("agents.max_concurrent_threads_per_session must be an integer from 1 to 8")
-    elif concurrency != AGENTS_CONCURRENCY_RECOMMENDED:
-        warnings.append(
-            f"agents.max_concurrent_threads_per_session {concurrency} is normalized by the installer to 3"
-        )
+    if not is_valid_concurrency(agents.get(AGENTS_CONCURRENCY_KEY)):
+        errors.append("agents.max_concurrent_threads_per_session must be a positive integer")
     if AGENTS_CONCURRENCY_KEY in config:
         errors.append("root concurrency key must be moved under [agents]")
     return errors, warnings
