@@ -241,7 +241,7 @@ class CalibrationTests(unittest.TestCase):
             "scout": "haiku",  # [roles.scout].model 的 pin，不是 tier pin
             "applier": "haiku",
             "executor": "sonnet",
-            "plan-critic": "claude-fable-5-2",
+            "plan-critic": "opus",  # [roles.plan-critic].model 的 pin
             "verifier": "sonnet",  # [roles.verifier].model 的 pin
             "security-reviewer": "opus",
             "security-executor": "sonnet",  # [roles.security-executor].model 的 pin
