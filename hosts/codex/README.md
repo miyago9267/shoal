@@ -115,9 +115,7 @@ codex --model gpt-6.3-astra \
 The overrides are zero-write and session-only; the installed root Luna/Plan,
 roles, hooks, and approval boundaries remain unchanged. The
 prompt recommends named inputs, one sufficient pass, and stopping at
-acceptance evidence. Its
-`max_tool_calls=12` and `max_wall_seconds=300` limits are advisory, not a
-provider-enforced quota. `applier` and `scout` stay on Luna, normal
+acceptance evidence. `applier` and `scout` stay on Luna, normal
 implementation uses Sol `executor`, and verification and deep work use Astra
 (`verifier`, `sol-executor`). If Astra is unavailable or an override is
 invalid, activation fails closed before task work; start a new session without

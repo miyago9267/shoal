@@ -134,6 +134,8 @@ marketplace 是否只快取子目錄需要查。GitHub release 每 host 一個 t
   與 model、effort 同屬使用者偏好。沒設定時寫 3，既有正整數（>=1，不設上限）原樣
   保留，其他值中止；state 的 routing projection 不比對合法值的差異。root 層舊鍵搬進
   `[agents]` 並保留值，兩處不同則中止。legacy 遷移條件與巢狀深度限制不變。
+- **D9**（2026-12-22 owner）：Codex 的 Astra main-session mode 不設 tool call 與
+  wall time 的建議上限；驗收證據足夠即停、核准與安全關卡、派工煞車不變。
 
 ## Slices
 

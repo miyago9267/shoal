@@ -1,5 +1,5 @@
 <!-- shoal-codex:begin -->
-<!-- shoal-codex v3.13.7-beta -->
+<!-- shoal-codex v3.13.8-beta -->
 <!-- markdownlint-disable-next-line MD041 -->
 ### Orchestration
 
@@ -42,9 +42,8 @@ Keep the task boundary as `goal -> in-scope -> stop condition`.
   `astra-thinking` contract: keep named inputs, make one sufficient pass, and
   stop when acceptance evidence is sufficient. Delegate mechanical or
   repetitive work to the existing Luna roles.
-- The Astra main-session guard is advisory: `max_tool_calls=12` and
-  `max_wall_seconds=300` are not provider-enforced quotas. Keep the mode
-  session-scoped and never switch the main model because a task is difficult.
+- Keep the mode session-scoped and never switch the main model because a task
+  is difficult.
 - An invalid override or unavailable Astra model is a fail-closed activation
   error before task work. Start a new no-flags session to use the normal
   Luna root policy.
@@ -82,9 +81,7 @@ codex --model gpt-6.3-astra \
 
 These are launch-time overrides; the base config, policy, role files, hooks,
 and installer state remain untouched. The prompt recommends named inputs, one
-sufficient pass, minimal research, and a stop at acceptance evidence. Treat
-`max_tool_calls=12` and `max_wall_seconds=300` as advisory limits, not a
-provider-enforced quota. Child count has no fixed cap; `[agents]` config
+sufficient pass, minimal research, and a stop at acceptance evidence. Child count has no fixed cap; `[agents]` config
 decides it. Dispatch all independent, file-disjoint tasks at once; the
 dispatch brakes still apply.
 

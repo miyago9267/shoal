@@ -73,8 +73,7 @@ codex --model <strong-model> \
 This activation is zero-write and session-only. The prompt keeps Astra on
 synthesis, planning, and difficult judgment; delegates mechanical work to
 Luna; and preserves `plan-critic` on Astra/high plus all approval and security
-gates. `max_tool_calls=12` and `max_wall_seconds=300` are advisory limits, not
-a provider-enforced quota. An invalid override or unavailable Astra model must
+gates. An invalid override or unavailable Astra model must
 fail closed before task work; start a new session without the flags to return
 to the normal policy. No installer option enables this mode by default.
 

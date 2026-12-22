@@ -5,6 +5,9 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Codex 的 Astra main-session mode 移除 tool call 與 wall time 的建議上限，避免
+  提早收手；session-scoped、驗收證據足夠即停、核准與安全關卡不變。codex 升
+  3.13.8-beta。
 - Codex 的子代理並行上限改視為使用者偏好：`[agents].max_concurrent_threads_per_session`
   沒設定時安裝器寫 3，既有的正整數原樣保留（不設上限），0、負數與非整數照舊中止；
   安裝後改這個值不再讓重跑判定過期。Astra main-session mode 拿掉

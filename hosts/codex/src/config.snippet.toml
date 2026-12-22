@@ -18,6 +18,5 @@ default_mode_request_user_input = true
 # codex --model gpt-6.3-astra \
 #   -c model_reasoning_effort="high" \
 #   -c plan_mode_reasoning_effort="high"
-# The 12-call / 300-second Astra budget in the prompt is advisory, not a
-# provider-enforced quota. Remove the overrides and start a new session to use
-# the normal Luna root policy.
+# Remove the overrides and start a new session to use the normal Luna root
+# policy.

@@ -108,8 +108,7 @@ codex --model <strong-model> \
 
 `astra-thinking` 讓 Astra 負責 synthesis、planning 與難判斷；mechanical 和
 重複工作交給 Luna；一般實作使用 Sol `executor`，驗證與 deep boundary 使用 Astra。
-`max_tool_calls=12` 與 `max_wall_seconds=300` 是 advisory
-限制，不是 provider quota；既有 approval 與
+既有 approval 與
 security gates 不變。Astra 不可用或 override 無效時會在 task work 前
 fail-closed；移除 flags 後另開新 session 即回到正常 Luna policy。
 

@@ -162,7 +162,7 @@ Codex、Grok、agy、OpenCode 的全域安裝由 `python3 tools/sync_global.py [
 | 項目 | 版本 |
 | --- | --- |
 | shoal（產品） | 3.13.0-beta |
-| codex host | 3.13.7-beta（`hosts/codex/VERSION`） |
+| codex host | 3.13.8-beta（`hosts/codex/VERSION`） |
 | claude host | 3.15.6-beta（`hosts/claude/VERSION`） |
 | agy host | 3.13.0-beta（`hosts/agy/VERSION`） |
 | grok host | 3.13.0-beta（`hosts/grok/VERSION`） |
