@@ -148,7 +148,7 @@ class OverlayTests(UpdateBase):
         self.assertEqual(code, 0, out + err)
         self.assertEqual(self.model_of("security-reviewer"), "claude-mythos-5-2")
         self.assertEqual(self.model_of("plan-critic"), "claude-mythos-5-2")
-        self.assertEqual(self.model_of("security-executor"), "opus")
+        self.assertEqual(self.model_of("security-executor"), "sonnet")
         self.assertIn("probe: up-to-date (claude-mythos-5-2 available)", out)
 
     def test_unavailable_probe_model_keeps_dist_byte_for_byte(self) -> None:

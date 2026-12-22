@@ -1,7 +1,7 @@
 ---
 name: security-executor
 description: Security-sensitive implementation after approval - authentication/authorization, secrets handling, crypto usage, input validation, hardening, and dependency remediation. Give it only an approved, stable execution contract; pre-approval analysis belongs to security-reviewer.
-model: opus
+model: sonnet
 effort: medium
 tools: Read, Write, Edit, MultiEdit, Bash, Grep, Glob, WebSearch, WebFetch, Skill
 ---
