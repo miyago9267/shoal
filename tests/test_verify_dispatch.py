@@ -937,7 +937,12 @@ class NativeHomeAndReceiptTests(unittest.TestCase):
             config.write_text(text.replace(old, "max_concurrent_threads_per_session = 1000"), encoding="utf-8")
 
             self.assertIsNone(validate_stage_layout(active, active_home=True))
-            materialize(active, root / "staged")
+            with mock.patch.object(
+                stage_smoke_home,
+                "publish_no_replace",
+                new=publish_no_replace_fixture,
+            ):
+                materialize(active, root / "staged")
 
     def test_active_config_projection_rejects_any_role_declaration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
