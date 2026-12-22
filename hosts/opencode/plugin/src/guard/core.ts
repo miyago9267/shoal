@@ -1754,20 +1754,22 @@ class Guard {
   /**
    * G5: the first non-exempt file that main's shell command writes (UNKNOWN_TARGET or the raw text
    * when its value is not known), or null.  `/dev/...`, exempt paths and nothing else are skipped;
-   * the check reads no state.
+   * the check reads no state.  `textOk` (main only, M16) also skips a known target that resolves to a text
+   * document.
    */
-  private shellWriteTarget(outsideRepoOk = false): string | null {
+  private shellWriteTarget(outsideRepoOk = false, textOk = false): string | null {
     const command = this.event.command;
     if (typeof command !== "string" || command === "") return null;
     const cwd = this.event.cwd || process.cwd();
     const repo = outsideRepoOk ? repoUnderTest(cwd) : null; // verify roles (E1): a target outside the repo under test is free
-    for (const raw of shellWriteTargets(command)) {
+    for (const raw of shellWriteTargets(command, !this.event.is_subagent)) {
       const target = this.expandTarget(raw);
       if (target === null) return raw; // `$var`, `$(...)`, backticks: a redirect to a non-/dev target
       if (target === "/dev" || target.startsWith("/dev/")) continue;
       const resolved = resolvePath(target, cwd);
       if (isExempt(resolved, this.host, this.env, this.home)) continue;
       if (repo !== null && !under(resolved, repo)) continue;
+      if (textOk && isTextDoc(resolved)) continue;
       return raw;
     }
     return null;
@@ -1809,6 +1811,8 @@ class Guard {
       }
     }
     const file = this.shellWriteTarget() ?? undefined;
+    // like an edit of a text document: not a change
+    if (file !== undefined && this.shellWriteTarget(false, true) === null) return this.result("allow", { rule: "text", file });
     if (this.env.SHOAL_GUARD_DIRECT === "1" || state.direct) {
       return this.result("allow", { rule: "direct", file });
     }

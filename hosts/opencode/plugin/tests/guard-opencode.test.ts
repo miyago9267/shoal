@@ -110,7 +110,7 @@ describe("OpenCode guard: main session", () => {
     const guard = makeGuard(defaultSessions());
     await prompt(guard, MAIN);
     for (const name of ["a", "b", "c", "d"]) await call(guard, "write", MAIN, edit(name));
-    await call(guard, "bash", MAIN, { command: "echo x > out.txt" });
+    await call(guard, "bash", MAIN, { command: "echo x > out.py" });
   });
 
   test("a write-role task call alone does not unlock; the child session.created does (E3)", async () => {
@@ -131,7 +131,7 @@ describe("OpenCode guard: main session", () => {
     await call(guard, "task", MAIN, { subagent_type: "no-such-role-xyz", prompt: "x" });
     await call(guard, "task", MAIN, { subagent_type: "executor", description: "[complex] x", prompt: "x" }); // announced, then the host fails it
     await expect(call(guard, "write", MAIN, edit("a"))).rejects.toThrow(/does not edit files itself/);
-    await expect(call(guard, "bash", MAIN, { command: "echo x > out.txt" })).rejects.toThrow(/does not edit files itself/);
+    await expect(call(guard, "bash", MAIN, { command: "echo x > out.py" })).rejects.toThrow(/does not edit files itself/);
   });
 
   test("a read-only dispatch does not unlock, even when its session starts", async () => {
@@ -157,7 +157,7 @@ describe("OpenCode guard: main session", () => {
     await prompt(guard, MAIN);
     await call(guard, "bash", MAIN, { command: "ls -la && git status" });
     await call(guard, "bash", MAIN, { command: "cat a.txt | grep x" });
-    await expect(call(guard, "bash", MAIN, { command: "echo hi > notes.txt", workdir: work })).rejects.toThrow(/does not edit files itself/);
+    await expect(call(guard, "bash", MAIN, { command: "echo hi > notes.py", workdir: work })).rejects.toThrow(/does not edit files itself/);
     expect(logLines().at(-1)).toMatchObject({ decision: "deny", rule: "R1", tool: "bash" });
     await call(guard, "bash", MAIN, { command: "echo hi > /tmp/scratch.txt" }); // exempt path
   });
@@ -167,7 +167,7 @@ describe("OpenCode guard: main session", () => {
     await prompt(guard, MAIN);
     await call(guard, "task", MAIN, { subagent_type: "executor", description: "[complex] x" });
     await created(guard, CHILD, MAIN, "executor");
-    await call(guard, "bash", MAIN, { command: "echo hi > notes.txt" });
+    await call(guard, "bash", MAIN, { command: "echo hi > notes.py" });
   });
 
   test("apply_patch from main is denied and takes its paths from the patch headers", async () => {
@@ -182,7 +182,7 @@ describe("OpenCode guard: main session", () => {
     const guard = makeGuard(defaultSessions());
     await prompt(guard, MAIN, "msg_001", "please fix it #direct");
     await call(guard, "write", MAIN, edit("a"));
-    await call(guard, "bash", MAIN, { command: "echo hi > notes.txt" });
+    await call(guard, "bash", MAIN, { command: "echo hi > notes.py" });
     await prompt(guard, MAIN, "msg_002", "now something else");
     await expect(call(guard, "write", MAIN, edit("a"))).rejects.toThrow(/does not edit files itself/);
   });
@@ -279,7 +279,7 @@ describe("OpenCode guard: subagents", () => {
       sessions[CHILD].agent = role;
       const guard = makeGuard(sessions);
       for (const name of ["a", "b", "c", "d"]) await call(guard, "write", CHILD, edit(name));
-      await call(guard, "bash", CHILD, { command: "echo hi > notes.txt" });
+      await call(guard, "bash", CHILD, { command: "echo hi > notes.py" });
       await call(guard, "apply_patch", CHILD, { patchText: `*** Update File: ${join(work, "z.ts")}` });
       await prompt(guard, MAIN);
       await expect(call(guard, "write", MAIN, edit("a"))).rejects.toThrow(/does not edit files itself/);
@@ -293,7 +293,7 @@ describe("OpenCode guard: subagents", () => {
       const guard = makeGuard(sessions);
       await expect(call(guard, "write", CHILD, edit("a"))).rejects.toThrow(/not a shoal write-capable role/);
       await expect(call(guard, "edit", CHILD, edit("a"))).rejects.toThrow(/not a shoal/);
-      await expect(call(guard, "bash", CHILD, { command: "echo hi > notes.txt" })).rejects.toThrow(/not a shoal/);
+      await expect(call(guard, "bash", CHILD, { command: "echo hi > notes.py" })).rejects.toThrow(/not a shoal/);
       await expect(call(guard, "apply_patch", CHILD, { patchText: `*** Add File: ${join(work, "z.ts")}` })).rejects.toThrow(/not a shoal/);
       expect(logLines().at(-1)).toMatchObject({ decision: "deny", rule: "E1" });
       await call(guard, "bash", CHILD, { command: "ls && cat a.txt" }); // reads are fine
@@ -309,7 +309,7 @@ describe("OpenCode guard: subagents", () => {
     delete process.env.SHOAL_GUARD_WRITE_AGENTS;
     await expect(call(makeGuard(sessions), "write", CHILD, edit("a"))).rejects.toThrow();
     process.env.SHOAL_GUARD_DIRECT = "1";
-    await call(makeGuard(sessions), "bash", CHILD, { command: "echo hi > notes.txt" });
+    await call(makeGuard(sessions), "bash", CHILD, { command: "echo hi > notes.py" });
   });
 
   test("shadow mode logs the E1 would_deny and does not throw", async () => {
@@ -360,7 +360,7 @@ describe("OpenCode guard: subagents", () => {
     await prompt(guard, MAIN, "msg_001", "do it #direct");
     await created(guard, CHILD, MAIN, "general");
     await call(guard, "write", CHILD, edit("a"));
-    await call(guard, "bash", CHILD, { command: "echo hi > notes.txt" });
+    await call(guard, "bash", CHILD, { command: "echo hi > notes.py" });
     // next turn without #direct: a new general child is denied
     const CHILD2 = "ses_child_03";
     await prompt(guard, MAIN, "msg_002", "now plain");

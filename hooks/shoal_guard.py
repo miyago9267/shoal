@@ -292,6 +292,19 @@ MESSAGES = {
             "Shoal dispatch guard: the main session does not edit files itself. Dispatch a "
             "write-capable role (executor or applier), or ask the user to add #direct to the prompt."
         ),
+        "SMALL": (
+            "Shoal dispatch guard (small mode): this write does not qualify for the main-session small-edit exit: "
+            "{why}. Dispatch a write-capable role (executor or applier), or ask the user to add #direct to the prompt."
+        ),
+        "SMALL_SHELL": "shell writes never use it, only the Edit tool does",
+        "SMALL_TOOL": "only the Edit tool qualifies",
+        "SMALL_REPLACE_ALL": "replace_all is not allowed",
+        "SMALL_UNREADABLE": "old_string / new_string could not be read",
+        "SMALL_SENSITIVE": "the target is a sensitive file (hooks, agent settings, CI, migrations, credentials or auth)",
+        "SMALL_SECOND_FILE": "only one file per turn may be edited this way",
+        "SMALL_LINES": "the edits of this turn would exceed 20 lines",
+        "SMALL_STATE": "the edit budget could not be recorded",
+        "SMALL_UNTRACKED": "the target is not an existing git-tracked regular file (or git could not be queried)",
         "STRICT_ND": (
             "Shoal dispatch guard: the main session does not edit files itself. Dispatch a "
             "write-capable role (executor or applier) and wait until it has started, add the role to "
@@ -390,6 +403,19 @@ MESSAGES = {
             "Shoal dispatch guard：main session 不自己改檔。"
             "請派出可寫的 role（executor 或 applier），或請使用者在 prompt 加上 #direct。"
         ),
+        "SMALL": (
+            "Shoal dispatch guard（small 模式）：這次寫入不符合 main 的小改出口：{why}。"
+            "請派可寫的 role（executor 或 applier），或請使用者在 prompt 加 #direct。"
+        ),
+        "SMALL_SHELL": "shell 寫檔不走這個出口，只有 Edit 工具可以",
+        "SMALL_TOOL": "只有 Edit 工具符合",
+        "SMALL_REPLACE_ALL": "不可使用 replace_all",
+        "SMALL_UNREADABLE": "讀不到 old_string／new_string",
+        "SMALL_SENSITIVE": "目標是敏感檔（hook、agent 設定、CI、資料庫遷移、憑證或認證相關）",
+        "SMALL_SECOND_FILE": "同一回合只能用這個出口改一個檔案",
+        "SMALL_LINES": "本回合累計會超過 20 行",
+        "SMALL_STATE": "無法記錄這次的額度",
+        "SMALL_UNTRACKED": "目標不是已存在且被 git 追蹤的一般檔案（或 git 查詢失敗）",
         "STRICT_ND": (
             "Shoal dispatch guard：main session 不自己改檔。請派出可寫的 role（executor 或 applier）並等它啟動、"
             "把 role 加進 SHOAL_GUARD_WRITE_AGENTS，或設定 SHOAL_GUARD_DIRECT=1（這個 host 沒有 prompt 標記可用）。"
@@ -876,7 +902,8 @@ def _agy_record(raw: Any) -> Dict[str, List[Dict[str, Any]]]:
 
 
 def resolve_r1(host: str, env: Dict[str, str]) -> str:
-    """SHOAL_GUARD_R1: `classified` and `off` as given; `strict`, `declare` and `advise` where the host can gate.
+    """SHOAL_GUARD_R1: `classified` and `off` as given; `strict`, `declare` and `advise` where the host can gate;
+    `small` (M15, opt-in) on claude only.
 
     Unset, unrecognized, or `strict` / `declare` / `advise` on a host that cannot gate -> the host default
     (`strict` on claude, codex, grok, agy and opencode, `classified` elsewhere)."""
@@ -885,7 +912,7 @@ def resolve_r1(host: str, env: Dict[str, str]) -> str:
         return raw
     if host not in DECLARE_HOSTS:
         return "classified"
-    if raw in ("strict", "declare", "advise"):
+    if raw in ("strict", "declare", "advise") or (raw == "small" and host == "claude"):
         return raw
     return "strict"
 
@@ -1057,6 +1084,86 @@ def is_exempt(path: str, host: str, env: Dict[str, str], home: Path) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Small edits (M15, `SHOAL_GUARD_R1=small`)
+# ---------------------------------------------------------------------------
+
+SMALL_MAX_LINES = 20
+GIT_TIMEOUT_SECONDS = 1.0  # runs under the session lock, so it stays below LOCK_WAIT_SECONDS
+# Matched against the path inside its repository, as given and symlink-resolved; listed in docs/guard.md.
+SENSITIVE_DIRS = frozenset((
+    "hooks", ".githooks", ".husky", "guard",
+    ".claude", ".claude-plugin", ".codex", ".gemini", ".antigravity", ".grok", ".opencode", ".agents", ".cursor",
+    ".github", ".gitlab", ".circleci", "migrations", "migrate", "secrets", ".secrets", ".ssh",
+))
+# A repository that sits inside one of these is sensitive as a whole.
+CREDENTIAL_DIRS = frozenset((".ssh", "secrets", ".secrets", "credentials", ".credentials", ".aws", ".gnupg",
+                             ".kube", ".age"))
+# Whole words of any component (split at non-letters and camelCase), singular or plural.
+SENSITIVE_WORDS = frozenset(word + tail for word in (
+    "auth", "authn", "authz", "oauth", "authentication", "authorization", "token", "guard", "hook", "secret",
+    "credential", "password", "passwd", "permission",
+) for tail in ("", "s"))
+SENSITIVE_NAME_PREFIXES = (
+    ".env", ".gitlab-ci", "jenkinsfile", "azure-pipelines", "cloudbuild", "settings", ".pre-commit-config",
+    "opencode.json", ".mcp.json", ".claude.json", "id_rsa", "id_ed25519", ".npmrc", ".netrc", ".pypirc",
+    ".travis", ".drone", "bitbucket-pipelines",
+)
+SENSITIVE_SUFFIXES = (".env", ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
+_WORD_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+
+
+def is_sensitive(path: str) -> bool:
+    """`path` is absolute.  Directory names above the repository that holds it do not count, except that a
+    repository inside a credential directory is sensitive."""
+    path = path.replace("\\", "/")
+    root = os.path.dirname(path)
+    while not os.path.exists(os.path.join(root, ".git")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            root = ""
+            break
+        root = parent
+    if CREDENTIAL_DIRS.intersection(root.lower().split("/")):
+        return True
+    inside = path[len(root):].lstrip("/").split("/")
+    *dirs, name = [part.lower() for part in inside]
+    return (
+        any(d in SENSITIVE_DIRS for d in dirs)
+        or any(word.lower() in SENSITIVE_WORDS for part in inside for word in _WORD_RE.findall(part))
+        # dotfile sources of the agent configs
+        or (("config", "ai") in zip(dirs, dirs[1:]) and name.endswith((".json", ".toml", ".yaml", ".yml")))
+        or name.startswith(SENSITIVE_NAME_PREFIXES)
+        or name.endswith(SENSITIVE_SUFFIXES)
+    )
+
+
+def _git_tracked(path: str, env: Dict[str, str]) -> bool:
+    """`path` is tracked by the repository that holds it; any failure or timeout counts as no."""
+    import subprocess  # lazy, as in _chain_call (hook start-up cost)
+
+    clean = {k: v for k, v in env.items() if not k.startswith("GIT_")}
+    argv = ["git", "-c", "core.fsmonitor=false", "--literal-pathspecs", "-C", os.path.dirname(path),
+            "ls-files", "--error-unmatch", "--", os.path.basename(path)]
+    try:
+        return subprocess.run(argv, env=clean, stdin=subprocess.DEVNULL, capture_output=True,
+                              timeout=GIT_TIMEOUT_SECONDS).returncode == 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def _line_count(text: str) -> int:
+    return max(1, len(text.splitlines()))
+
+
+def _carry_small(state: Dict[str, Any], prior: Dict[str, Any]) -> None:
+    """Keep this turn's small-edit budget (`small_file`, `small_lines`) of `prior` in `state`."""
+    if isinstance(prior.get("small_file"), str):
+        state["small_file"] = prior["small_file"]
+        used = prior.get("small_lines")
+        state["small_lines"] = used if type(used) is int and used >= 0 else SMALL_MAX_LINES
+
+
+# ---------------------------------------------------------------------------
 # Shell writes (G5): a literal check of a `Bash` command string, not a shell parser
 # ---------------------------------------------------------------------------
 
@@ -1089,6 +1196,140 @@ _PY_WRITE_RE = re.compile(
     r"|\bos\.(?:remove|unlink|rename|replace)\(",
     re.ASCII,
 )
+
+
+# main's reading (M16): the same writes, but a match never runs across a second `open(`, so none hides another.
+_PY_MAIN_WRITE_RE = re.compile(
+    _PY_WRITE_RE.pattern.replace(r"""(?:(['"])([^'"\n]*)\1)?[^\n]{0,200}?""", r"(?:(?!\bopen\()[^\n]){0,200}?"),
+    re.ASCII,
+)
+# A write whose target can be read off: the first argument of `open` is one literal or name, and no parenthesis
+# separates it from the mode; `name.write_*(` / `Path(name).write_*(`.
+_PY_OPEN_ARG_RE = re.compile(
+    r"""open\(\s*(?:(['"])([^'"\n]*)\1|([A-Za-z_]\w*))\s*,(?:[^()\n]{0,200}?,)?\s*(?:mode=)?['"][rbt]*[wax][rbt+]*['"]""",
+    re.ASCII,
+)
+_PY_RECEIVER_RE = re.compile(
+    r"(?:(?<![\w.])(?:pathlib\.)?Path\(\s*([A-Za-z_]\w*)\s*\)|(?<![\w.])([A-Za-z_]\w*))\.write_(?:text|bytes)\($", re.ASCII
+)
+# A method `.open` whose first argument is a write mode (`Path(x).open('w')`): a write with no target to read.
+_PY_METHOD_WRITE_RE = re.compile(
+    r"""\.open\(\s*(?:mode\s*=\s*)?['"][rwaxbt+]*[wax+][rwaxbt+]*['"]\s*[,)]"""
+)
+_PY_MASK_RE = re.compile(
+    r"""'''[\s\S]*?'''|\"\"\"[\s\S]*?\"\"\"|'(?:\\[\s\S]|[^'\\\n])*'|"(?:\\[\s\S]|[^"\\\n])*"|#[^\n]*"""
+)
+_PY_FSTRING_PREFIX_RE = re.compile(r"(?<![A-Za-z0-9_])(?:[rR]?[fF]|[fF][rR])$")
+# The "simple script" whitelist (see _py_mask_simple).
+_PY_UNSIMPLE_RE = re.compile(
+    r"\b(?:def|lambda|class|exec|eval|globals|locals|vars|setattr|delattr|getattr|chdir|fchdir|subprocess|popen|system"
+    r"|builtins|modules|importlib|_getframe|f_globals|f_locals)\b|\b__\w+__\b|\\[ \t\r]*\n"
+    r"|\.(?:open|Path|read_text|write_text|write_bytes)\s*=(?!=)|[^\x00-\x7f]",
+    re.ASCII,
+)
+_PY_MODULES = frozenset((
+    "collections", "csv", "datetime", "difflib", "fnmatch", "glob", "hashlib", "io", "itertools", "json", "math", "os",
+    "pathlib", "re", "shutil", "string", "sys", "textwrap", "time", "tomllib", "yaml",
+))
+_PY_IMPORT_RE = re.compile(
+    r"(?:^|;)[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import\b([^\n;]*)|import[ \t]+([^\n;]+))", re.ASCII | re.MULTILINE
+)
+_PY_COMPOUND_RE = re.compile(r"(?:if|for|while|with|try|else|elif|except|finally|async|match|case)\b")
+
+
+def _py_mask_simple(source: str, literal: bool) -> Optional[str]:
+    """`source` with comments and string contents (not f-strings) blanked, when it is a simple script: one where
+    a name can only change by a statement that shows it.  None otherwise.  `literal`: the shell passes the
+    text through unexpanded."""
+    if not literal and ("$" in source or "`" in source):
+        return None
+    if re.search(r"\r(?!\n)|[\f\v]", source):
+        return None
+
+    def blank(m: "re.Match[str]") -> str:
+        text = m.group(0)
+        if text[0] != "#" and _PY_FSTRING_PREFIX_RE.search(m.string[max(0, m.start() - 3):m.start()]):
+            return text
+        return re.sub(r"[^\n]", " ", text)
+
+    masked = _PY_MASK_RE.sub(blank, source)
+    if _PY_UNSIMPLE_RE.search(masked):
+        return None
+    imports = list(_PY_IMPORT_RE.finditer(masked))
+    if len(imports) != len(re.findall(r"\bimport\b", masked)):
+        return None
+    for m in imports:
+        names = [m.group(1)] if m.group(1) else m.group(3).split(",")
+        if any(n.strip().split(" ")[0].split(".")[0] not in _PY_MODULES for n in names) or "*" in (m.group(2) or ""):
+            return None
+    # `open` / `Path` / `print` are only ever called, or `Path` imported from pathlib under its own name
+    for m in re.finditer(r"(?<![\w.])(?:open|Path|print)(?!\w)", masked, re.ASCII):
+        if re.match(r"[ \t]*\(", masked[m.end():]):
+            continue
+        line = masked[masked.rfind("\n", 0, m.start()) + 1:m.start()]
+        if not (m.group(0) == "Path" and re.search(r"\bfrom[ \t]+pathlib[ \t]+import\b[ \w,(]*$", line)
+                and not re.search(r"\bas[ \t]+$", line) and not re.match(r"[ \t]+as\b", masked[m.end():])):
+            return None
+    for m in re.finditer(r"\.[ \t]*open[ \t]*\(", masked):  # a method `open` must visibly only read
+        if not re.match(r"""\s*(?:['"]r[bt]*['"]\s*)?(?:,?\s*encoding\s*=\s*['"][\w-]+['"]\s*)?\)""", source[m.end():]):
+            return None
+    return masked
+
+
+def _py_top_level(masked: str, pos: int) -> bool:
+    """`pos` starts a top-level statement: column 0, or after `;` on a plain line that starts at column 0,
+    outside every bracket."""
+    before = masked[:pos]
+    if sum(before.count(c) for c in "([{") != sum(before.count(c) for c in ")]}"):
+        return False
+    line = before[before.rfind("\n") + 1:]
+    return not line or (not line[0].isspace() and line.rstrip().endswith(";") and not _PY_COMPOUND_RE.match(line))
+
+
+def _py_literals(source: str, masked: str, name: str) -> Optional[List[str]]:
+    """M16: the values of `name` when every binding of it in a simple script is one string literal (`Path('...')`
+    included), else None.  Read the other way round: each occurrence of the name must be such a binding or a use
+    that cannot rebind it."""
+    binding = re.compile(
+        name + r"""[ \t]*=[ \t]*(?:(?:pathlib\.)?Path\([ \t]*(['"])([^'"\n\\]+)\1[ \t]*\)|(['"])([^'"\n\\]+)\3)"""
+        r"""(?=[ \t\r]*(?:$|[\n;#]))"""
+    )
+    values: List[str] = []
+    for m in re.finditer(r"(?<![\w.])" + name + r"(?!\w)", masked, re.ASCII):
+        bound = binding.match(source, m.start())
+        if bound and _py_top_level(masked, m.start()):
+            value = bound.group(2) or bound.group(4)
+            if value not in values:
+                values.append(value)
+            continue
+        argument = (re.search(r"\b(?:open|Path|print)\(\s*$", masked[max(0, m.start() - 40):m.start()])
+                    and re.match(r"\s*[,)]", masked[m.end():]))
+        if not (argument or re.match(r"\.(?:read_text|read_bytes|write_text|write_bytes|exists|is_file)\(",
+                                     masked[m.end():])):
+            return None
+    return values or None
+
+
+def _py_targets(command: str, source: Optional[Tuple[str, bool]]) -> List[str]:
+    """main's targets of the python writes in `command`; UNKNOWN_TARGET where the text does not settle one.
+    `source` is the program and whether the shell leaves it unexpanded, None unless exactly one python runs."""
+    targets: List[str] = []
+    masked = _py_mask_simple(*source) if source else None
+    for match in _PY_MAIN_WRITE_RE.finditer(command):
+        literal, name = None, None
+        if match.group(0).startswith("open"):
+            arg = _PY_OPEN_ARG_RE.match(command, match.start())
+            if arg:
+                literal, name = arg.group(2), arg.group(3)
+        elif match.group(0).startswith(".write_"):
+            found = _PY_RECEIVER_RE.search(command[max(0, match.end() - 200):match.end()])
+            if found:
+                name = found.group(1) or found.group(2)
+        values: Optional[List[str]] = [literal] if literal else None
+        if name and source and masked is not None:
+            values = _py_literals(source[0], masked, name)
+        targets.extend(values or [UNKNOWN_TARGET])
+    return targets
 
 
 def _skip_parens(text: str, start: int) -> int:
@@ -1256,7 +1497,7 @@ def _in_dir(word: str, base: Optional[str]) -> str:
     return word
 
 
-def shell_write_targets(command: str) -> List[str]:
+def shell_write_targets(command: str, main: bool = True) -> List[str]:
     """File targets that `command` writes by a literal reading of its text (G5).
 
     Counts `>`, `>>`, `>|`, `&>` redirects to a word, `tee [-a] file...`, `sed -i` /
@@ -1272,7 +1513,10 @@ def shell_write_targets(command: str) -> List[str]:
     command text (here-document body and `-c` code alike) is scanned for `open(..., '<w|a|x mode>')`
     with a literal mode, `.write_text(` / `.write_bytes(`, `shutil.copy*(` / `shutil.move(` and
     `os.remove|unlink|rename|replace(`.  `open('literal', ...)` reports that path; every other hit
-    reports UNKNOWN_TARGET; these come after the shell targets.  This is a guardrail against routine
+    reports UNKNOWN_TARGET; these come after the shell targets.  With `main` (M16; subagents are read
+    without it) `open(name, ...)`, `name.write_*(` and `Path(name).write_*(` report the literals `name`
+    is bound to when the program is a simple script (_py_mask_simple, _py_literals), and a method
+    `.open` with a write mode next to another write adds UNKNOWN_TARGET.  This is a guardrail against routine
     edits, not a sandbox: exec/eval, getattr, subprocess, script files (`python x.py`), computed modes,
     `node -e`, cp and mv are not covered.
 
@@ -1294,7 +1538,12 @@ def shell_write_targets(command: str) -> List[str]:
     cmd_pos, wrapped = True, False
     name: Optional[str] = None
     args: List[str] = []
-    heredocs: List[Tuple[str, bool]] = []
+    heredocs: List[Tuple[str, bool, int, bool]] = []  # delimiter, `<<-`, owning command, quoted
+    index = 0  # simple commands seen
+    python_runs = 0
+    python_stdin: Set[int] = set()  # commands whose here-document is the python program
+    sources: List[Tuple[str, bool]] = []  # python programs, and whether the shell leaves them unexpanded
+    raw_args: List[str] = []
     python_ran = False
     variables: Dict[str, Optional[str]] = {}
     pending: List[str] = []  # assignments before the current command word
@@ -1318,7 +1567,7 @@ def shell_write_targets(command: str) -> List[str]:
         variables[key] = value if not (sticky or guarded) and _known_path(value) else None
 
     def flush(sep: str = "") -> None:
-        nonlocal name, args, cmd_pos, wrapped, python_ran, cur_dir, leading, guarded
+        nonlocal name, args, cmd_pos, wrapped, python_ran, cur_dir, leading, guarded, index, python_runs, raw_args
         if name is None:
             for assignment in pending:
                 set_var(assignment)
@@ -1338,6 +1587,15 @@ def shell_write_targets(command: str) -> List[str]:
             if _PYTHON_NAME_RE.fullmatch(name):
                 python_ran = True
                 py_dirs.add(cur_dir)
+                python_runs += 1
+                at = 0
+                while at < len(args) and re.fullmatch(r"-[uIBEsSOqb]+", args[at]):
+                    at += 1
+                if at + 1 < len(args) and args[at] == "-c":
+                    raw = raw_args[at + 1]
+                    sources.append((args[at + 1], len(raw) > 1 and raw[0] == "'" and raw.find("'", 1) == len(raw) - 1))
+                elif at == len(args) or args[at] == "-":
+                    python_stdin.add(index)
             elif name == "tee":
                 targets.extend(locate(f) for f in _tee_files(args))
             elif name == "sed":
@@ -1349,7 +1607,8 @@ def shell_write_targets(command: str) -> List[str]:
             guarded = True
         elif sep in (";", ";;", "\n"):
             guarded = False
-        name, args, cmd_pos, wrapped = None, [], True, False
+        name, args, cmd_pos, wrapped, raw_args = None, [], True, False, []
+        index += 1
 
     while i < n:
         c = command[i]
@@ -1359,14 +1618,19 @@ def shell_write_targets(command: str) -> List[str]:
         elif c == "\n":
             flush("\n")
             i += 1
-            for delim, strip in heredocs:  # bodies start on the next line
+            for delim, strip, owner, quoted in heredocs:  # bodies start on the next line
+                body: List[str] = []
                 while i < n:
                     end = command.find("\n", i)
                     end = n if end < 0 else end
                     line = command[i:end]
                     i = min(end + 1, n)
-                    if (line.lstrip("\t") if strip else line) == delim:
+                    line = line.lstrip("\t") if strip else line
+                    if line == delim:
                         break
+                    body.append(line)
+                if owner in python_stdin:
+                    sources.append(("\n".join(body), quoted))
             heredocs = []
         elif c == "#" and (i == 0 or command[i - 1] in " \t\n;|&()"):
             end = command.find("\n", i)
@@ -1405,8 +1669,9 @@ def shell_write_targets(command: str) -> List[str]:
                 i += 1 if strip else 0
                 while i < n and command[i] in " \t":
                     i += 1
+                quoted = command[i:i + 1] in ("'", '"', "\\")
                 delim, i = _read_word(command, i)
-                heredocs.append((delim, strip))
+                heredocs.append((delim, strip, index, quoted))
             elif nxt == "(":
                 i += 1  # process substitution `<(cmd)`
             else:
@@ -1433,6 +1698,7 @@ def shell_write_targets(command: str) -> List[str]:
             while command[i].isdigit():
                 i += 1
         else:
+            start = i
             word, i = _read_word(command, i)
             if word in _FIND_EXEC and not cmd_pos:
                 flush()
@@ -1443,6 +1709,7 @@ def shell_write_targets(command: str) -> List[str]:
                 cmd_pos = False
             elif not cmd_pos:
                 args.append(word)
+                raw_args.append(command[start:i])
             elif _ASSIGNMENT_RE.match(word):
                 pending.append(word)
             elif word in _COMMAND_KEEP:
@@ -1453,10 +1720,18 @@ def shell_write_targets(command: str) -> List[str]:
                 wrapped = True
             else:
                 name, args, cmd_pos, wrapped = word.rsplit("/", 1)[-1], [], False, False
+                raw_args = []
     flush()
     if python_ran:
         base = next(iter(py_dirs)) if len(py_dirs) == 1 else None
-        targets.extend(_in_dir(m.group(2), base) if m.group(2) else UNKNOWN_TARGET for m in _PY_WRITE_RE.finditer(command))
+        if main:
+            source = sources[0] if python_runs == 1 and len(sources) == 1 else None
+            words = _py_targets(command, source)
+            if (words or targets) and _PY_METHOD_WRITE_RE.search(command):
+                words.append(UNKNOWN_TARGET)
+        else:
+            words = [m.group(2) or UNKNOWN_TARGET for m in _PY_WRITE_RE.finditer(command)]
+        targets.extend(_in_dir(word, base) for word in words)
     return targets
 
 
@@ -1509,7 +1784,9 @@ class _Guard:
         if self.mode == "off" and resolve_mode(self.host, env) != "off" and chain_members(self.host, env, home):
             self.chain_only = True
             self.mode = resolve_mode(self.host, env)
-        self.r1 = resolve_r1(self.host, env)
+        r1 = resolve_r1(self.host, env)
+        self.small = r1 == "small"  # M15: `strict` everywhere except the one exit in edit()
+        self.r1 = "strict" if self.small else r1
         self.fast_state = False  # the session's fast flag as persisted by this prompt event
         self.pending_change: Optional[Path] = None  # state file of an allowed write not yet counted as a change
         self._dir: Optional[Path] = None
@@ -2223,6 +2500,7 @@ class _Guard:
                 if self.fast_state:
                     state["fast"] = True
                 _carry_agents(state, prior)
+                _carry_small(state, prior)
             else:
                 prior = _read_json(state_path)
                 prior_turns = _direct_turns(prior)
@@ -2245,8 +2523,10 @@ class _Guard:
         if tid is not None and state.get("turn_id") != tid:
             state = {}
         edited = state.get("edited") if isinstance(state.get("edited"), list) else []
+        same_turn = state
         state = _new_state(tid if tid is not None else state.get("turn_id"), edited, pending=_pending(state),
                            **{flag: state.get(flag) is True for flag in _STATE_FLAGS})
+        _carry_small(state, same_turn)
         if state["changed"] and prior_state.get("role_changed") is True:
             state["role_changed"] = True  # B2: the latest change is a write role's own edit (note_role_change)
         if state["changed"] and prior_state.get("role_running") is True:
@@ -2390,17 +2670,18 @@ class _Guard:
             "deny" if self.mode == "enforce" else "would_deny", "G4", reason=_text(self.env, "G4")
         )
 
-    def shell_write_target(self, outside_repo_ok: bool = False) -> Optional[str]:
+    def shell_write_target(self, outside_repo_ok: bool = False, text_ok: bool = False) -> Optional[str]:
         """G5: the first non-exempt file that main's shell command writes (UNKNOWN_TARGET or the
         raw text when its value is not known), or None.  `/dev/...`, exempt paths and nothing
         else are skipped; the check reads no state.  `outside_repo_ok` (verify roles, E1) also skips a
-        target that resolves outside the repository under test (`repo_under_test(cwd)`)."""
+        target that resolves outside the repository under test (`repo_under_test(cwd)`); `text_ok` (main only,
+        M16) also skips a known target that resolves to a text document."""
         command = self.event.get("command")
         if not isinstance(command, str) or not command:
             return None
         cwd = self.event.get("cwd") or os.getcwd()
         repo = repo_under_test(cwd) if outside_repo_ok else None
-        for raw in shell_write_targets(command):
+        for raw in shell_write_targets(command, main=not self.event.get("is_subagent")):
             target = self._expand_target(raw)
             if target is None:
                 return raw  # `$var`, `$(...)`, backticks: a redirect to a non-/dev target
@@ -2410,6 +2691,8 @@ class _Guard:
             if is_exempt(resolved, self.host, self.env, self.home):
                 continue
             if repo is not None and not _under(resolved, repo):
+                continue
+            if text_ok and is_text_doc(resolved):
                 continue
             return raw
         return None
@@ -2438,13 +2721,17 @@ class _Guard:
                     return self.result("skip", skip="state_write_failed")
                 return self.result("state", "declare", note=log_reason(reason))
         target = self.shell_write_target()
+        if target is not None and self.shell_write_target(text_ok=True) is None:
+            return self.result("allow", "text", file=target)  # like an Edit of a text document: not a change
         if self.env.get("SHOAL_GUARD_DIRECT") == "1" or state["direct"]:
             return self.result("allow", "direct", file=target)  # main's own declared work: not a STOP change
         if state["dispatched"]:
             self._shell_wrote(state_path, target)
             return self.result("allow", "dispatched", file=target)
         if self.r1 == "strict":
-            return self._shell_r1(state, state_path, target, _exit_text(self.env, self.host, "STRICT"))
+            reason = (_text(self.env, "SMALL", why=_text(self.env, "SMALL_SHELL")) if self.small
+                      else _exit_text(self.env, self.host, "STRICT"))
+            return self._shell_r1(state, state_path, target, reason)
         if self.r1 == "declare":
             if self._declared(state, guard):
                 return self.result("allow", "declared", file=target)  # not a STOP change (write roles only)
@@ -2500,6 +2787,28 @@ class _Guard:
         says `parent_local` (M5).  Any other role, or no file, changes nothing."""
         return state["declared"] or self._turn_role(state, guard) == "parent_local"
 
+    def _small_edit(self, state: Dict[str, Any], raw: str, path: str, cwd: str) -> Optional[str]:
+        """M15: spend this turn's small-edit budget on the edit of `path` (resolved; `raw` as the tool gave it);
+        the MESSAGES key of the first failed condition otherwise, with the budget untouched."""
+        if self.event.get("tool_name") != "Edit":
+            return "SMALL_TOOL"
+        if self.event.get("replace_all"):
+            return "SMALL_REPLACE_ALL"
+        lines = self.event.get("edit_lines")
+        if lines is None:
+            return "SMALL_UNREADABLE"
+        if is_sensitive(path) or is_sensitive(os.path.normpath(os.path.join(cwd, raw))):
+            return "SMALL_SENSITIVE"
+        if state.get("small_file", path) != path:
+            return "SMALL_SECOND_FILE"
+        used = state.get("small_lines", 0) + lines
+        if used > SMALL_MAX_LINES:
+            return "SMALL_LINES"
+        if not (os.path.isfile(path) and _git_tracked(path, self.env)):
+            return "SMALL_UNTRACKED"
+        state["small_file"], state["small_lines"] = path, used
+        return None
+
     def edit(self, state: Dict[str, Any], state_path: Path, guard: Path) -> Dict[str, Any]:
         raw_paths = [
             p for p in (self.event.get("paths") or []) if isinstance(p, str) and p
@@ -2526,6 +2835,7 @@ class _Guard:
         advise_rule: Optional[str] = None
         deny_r1 = False
         has_text = False
+        small_why: Optional[str] = None
         for index, path in enumerate(resolved):
             if is_exempt(path, self.host, self.env, self.home):
                 continue
@@ -2539,7 +2849,11 @@ class _Guard:
             else:
                 rule = "declared" if declared else "undeclared" if advise else "count"
                 fired: Optional[str]
-                if advise and not declared:
+                if self.small:
+                    small_why = self._small_edit(state, raw_paths[index], path, cwd)
+                    fired = None if small_why is None else "R1"
+                    rule = "small"
+                elif advise and not declared:
                     fired = "undeclared"  # M8: a reminder, never a deny
                 elif classified or strict or (declare and not declared):
                     fired = "R1"
@@ -2560,12 +2874,13 @@ class _Guard:
         if first_rule == "exempt":
             return self.result("allow", "text" if has_text else first_rule, file=raw_paths[0])
         if deny_r1 and self.mode == "enforce":
-            return self.result(
-                "deny", "R1",
-                reason=(_exit_text(self.env, self.host, "STRICT" if strict else "DECLARE") if strict or declare
-                        else _text(self.env, "R1")),
-                file=raw_paths[0],
-            )
+            if small_why is not None:
+                reason = _text(self.env, "SMALL", why=_text(self.env, small_why))
+            elif strict or declare:
+                reason = _exit_text(self.env, self.host, "STRICT" if strict else "DECLARE")
+            else:
+                reason = _text(self.env, "R1")
+            return self.result("deny", "R1", reason=reason, file=raw_paths[0])
         state["edited"] = edited
         if not (direct or declared or (advise and not state["dispatched"])):  # B2: main's own direct/declared edits are not a change; STOP is for write roles
             self.pending_change = state_path
@@ -2577,7 +2892,9 @@ class _Guard:
         )
         if notify:
             state["advised"] = True  # the one reminder of this turn is spent
-        _write_json(state_path, state)
+        if not _write_json(state_path, state) and first_rule == "small" and not deny_r1:
+            return self.result("deny", "R1", file=raw_paths[0],  # an unrecorded budget would never run out
+                               reason=_text(self.env, "SMALL", why=_text(self.env, "SMALL_STATE")))
         if deny_r1:  # shadow: the edit goes ahead, the log says what enforce would have done
             return self.result("would_deny", "R1", file=raw_paths[0])
         if advise_rule is None:
@@ -3178,7 +3495,14 @@ def adapt(spec: AdapterSpec, payload: Dict[str, Any]) -> Optional[Dict[str, Any]
             paths = [path] if path else []
         else:
             paths = patch_paths(tin.get("command"))
-        return _event(host, "tool", *base, tool_kind="edit", paths=paths, **extra)
+        event = _event(host, "tool", *base, tool_kind="edit", paths=paths, **extra)
+        if host == "claude" and named == "Edit":  # M15: only the size of the edit is kept, never its text
+            old, new = tin.get("old_string"), tin.get("new_string")
+            if tin.get("replace_all") not in (None, False):
+                event["replace_all"] = True
+            if isinstance(old, str) and isinstance(new, str):
+                event["edit_lines"] = max(_line_count(old), _line_count(new))
+        return event
     if named in spec.dispatch_tools:
         carries = named in spec.role_tools
         return _event(host, "tool", *base, tool_kind="dispatch", **extra,

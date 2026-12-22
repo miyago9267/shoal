@@ -10,7 +10,7 @@
  * command (node, `perl -e` code that opens a file, cp, mv, patch, git apply, dd, ...) are not detected.
  *
  * Python (`python[0-9.]*` at command position): when one runs, the whole command text is scanned with
- * PY_WRITE_RE (literal-mode `open(..., 'w|a|x')`, `.write_text(` / `.write_bytes(`, `shutil.copy*(` /
+ * PY_WRITE_RE (with `main`, M16, a name in a simple script bound only to string literals resolves to them; literal-mode `open(..., 'w|a|x')`, `.write_text(` / `.write_bytes(`, `shutil.copy*(` /
  * `shutil.move(`, `os.remove|unlink|rename|replace(`); `open('literal', ...)` reports that path, any other
  * hit UNKNOWN_TARGET, after the shell targets.  A guardrail, not a sandbox: exec/eval, getattr,
  * subprocess, script files, computed modes, `node -e`, cp and mv are not covered.
@@ -42,6 +42,134 @@ const PY_WRITE_RE = new RegExp(
     String.raw`|\bos\.(?:remove|unlink|rename|replace)\(`,
   "g",
 );
+
+// main's reading (M16): the same writes, but a match never runs across a second `open(`, so none hides another.
+const PY_MAIN_WRITE_RE = new RegExp(
+  PY_WRITE_RE.source.replace(String.raw`(?:(['"])([^'"\n]*)\1)?[^\n]{0,200}?`, () => String.raw`(?:(?!\bopen\()[^\n]){0,200}?`),
+  "g",
+);
+// A write whose target can be read off: the first argument of `open` is one literal or name, and no parenthesis
+// separates it from the mode; `name.write_*(` / `Path(name).write_*(`.
+const PY_OPEN_ARG_RE =
+  /open\(\s*(?:(['"])([^'"\n]*)\1|([A-Za-z_]\w*))\s*,(?:[^()\n]{0,200}?,)?\s*(?:mode=)?['"][rbt]*[wax][rbt+]*['"]/y;
+const PY_RECEIVER_RE =
+  /(?:(?<![\w.])(?:pathlib\.)?Path\(\s*([A-Za-z_]\w*)\s*\)|(?<![\w.])([A-Za-z_]\w*))\.write_(?:text|bytes)\($/;
+// A method `.open` whose first argument is a write mode (`Path(x).open('w')`): a write with no target to read.
+const PY_METHOD_WRITE_RE = /\.open\(\s*(?:mode\s*=\s*)?['"][rwaxbt+]*[wax+][rwaxbt+]*['"]\s*[,)]/;
+const PY_MASK_RE =
+  /'''[\s\S]*?'''|"""[\s\S]*?"""|'(?:\\[\s\S]|[^'\\\n])*'|"(?:\\[\s\S]|[^"\\\n])*"|#[^\n]*/g;
+const PY_FSTRING_PREFIX_RE = /(?<![A-Za-z0-9_])(?:[rR]?[fF]|[fF][rR])$/;
+// The "simple script" whitelist (see pyMaskSimple).
+const PY_UNSIMPLE_RE = new RegExp(
+  String.raw`\b(?:def|lambda|class|exec|eval|globals|locals|vars|setattr|delattr|getattr|chdir|fchdir|subprocess|popen|system` +
+    String.raw`|builtins|modules|importlib|_getframe|f_globals|f_locals)\b|\b__\w+__\b|\\[ \t\r]*\n` +
+    String.raw`|\.(?:open|Path|read_text|write_text|write_bytes)\s*=(?!=)|[^\x00-\x7f]`,
+);
+const PY_MODULES = new Set([
+  "collections", "csv", "datetime", "difflib", "fnmatch", "glob", "hashlib", "io", "itertools", "json", "math", "os",
+  "pathlib", "re", "shutil", "string", "sys", "textwrap", "time", "tomllib", "yaml",
+]);
+const PY_IMPORT_RE = /(?:^|;)[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import\b([^\n;]*)|import[ \t]+([^\n;]+))/gm;
+const PY_COMPOUND_RE = /^(?:if|for|while|with|try|else|elif|except|finally|async|match|case)\b/;
+
+/** A python program and whether the shell passes it through unexpanded. */
+type PySource = [string, boolean];
+
+/**
+ * `source` with comments and string contents (not f-strings) blanked, when it is a simple script: one where a
+ * name can only change by a statement that shows it.  null otherwise.
+ */
+function pyMaskSimple([source, literal]: PySource): string | null {
+  if (!literal && (source.includes("$") || source.includes("`"))) return null;
+  if (/\r(?!\n)|[\f\v]/.test(source)) return null;
+  const masked = source.replace(PY_MASK_RE, (text: string, offset: number) =>
+    text[0] !== "#" && PY_FSTRING_PREFIX_RE.test(source.slice(Math.max(0, offset - 3), offset))
+      ? text
+      : text.replace(/[^\n]/g, " "));
+  if (PY_UNSIMPLE_RE.test(masked)) return null;
+  const imports = [...masked.matchAll(PY_IMPORT_RE)];
+  if (imports.length !== (masked.match(/\bimport\b/g) ?? []).length) return null;
+  for (const m of imports) {
+    const names = m[1] ? [m[1]] : m[3].split(",");
+    if (names.some((n) => !PY_MODULES.has(n.trim().split(" ")[0].split(".")[0])) || (m[2] ?? "").includes("*")) return null;
+  }
+  // `open` / `Path` / `print` are only ever called, or `Path` imported from pathlib under its own name
+  for (const m of masked.matchAll(/(?<![\w.])(?:open|Path|print)(?!\w)/g)) {
+    const after = masked.slice(m.index + m[0].length);
+    if (/^[ \t]*\(/.test(after)) continue;
+    const line = masked.slice(masked.lastIndexOf("\n", m.index - 1) + 1, m.index);
+    const imported = m[0] === "Path" && /\bfrom[ \t]+pathlib[ \t]+import\b[ \w,(]*$/.test(line) &&
+      !/\bas[ \t]+$/.test(line) && !/^[ \t]+as\b/.test(after);
+    if (!imported) return null;
+  }
+  for (const m of masked.matchAll(/\.[ \t]*open[ \t]*\(/g)) { // a method `open` must visibly only read
+    const rest = source.slice(m.index + m[0].length);
+    if (!/^\s*(?:['"]r[bt]*['"]\s*)?(?:,?\s*encoding\s*=\s*['"][\w-]+['"]\s*)?\)/.test(rest)) return null;
+  }
+  return masked;
+}
+
+/** `pos` starts a top-level statement: column 0, or after `;` on a plain line at column 0, outside every bracket. */
+function pyTopLevel(masked: string, pos: number): boolean {
+  const before = masked.slice(0, pos);
+  if ((before.match(/[([{]/g)?.length ?? 0) !== (before.match(/[)\]}]/g)?.length ?? 0)) return false;
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  return line === "" || (!/^\s/.test(line) && line.trimEnd().endsWith(";") && !PY_COMPOUND_RE.test(line));
+}
+
+/**
+ * M16: the values of `name` when every binding of it in a simple script is one string literal (`Path('...')`
+ * included), else null.  Read the other way round: each occurrence of the name must be such a binding or a use
+ * that cannot rebind it.
+ */
+function pyLiterals(source: string, masked: string, name: string): string[] | null {
+  const binding = new RegExp(
+    name + String.raw`[ \t]*=[ \t]*(?:(?:pathlib\.)?Path\([ \t]*(['"])([^'"\n\\]+)\1[ \t]*\)|(['"])([^'"\n\\]+)\3)` +
+      String.raw`(?=[ \t\r]*(?:$|[\n;#]))`,
+    "y",
+  );
+  const values: string[] = [];
+  for (const m of masked.matchAll(new RegExp(String.raw`(?<![\w.])` + name + String.raw`(?!\w)`, "g"))) {
+    binding.lastIndex = m.index;
+    const bound = binding.exec(source);
+    if (bound && pyTopLevel(masked, m.index)) {
+      const value = bound[2] || bound[4];
+      if (!values.includes(value)) values.push(value);
+      continue;
+    }
+    const after = masked.slice(m.index + name.length);
+    const argument = /\b(?:open|Path|print)\(\s*$/.test(masked.slice(Math.max(0, m.index - 40), m.index)) &&
+      /^\s*[,)]/.test(after);
+    if (!argument && !/^\.(?:read_text|read_bytes|write_text|write_bytes|exists|is_file)\(/.test(after)) return null;
+  }
+  return values.length ? values : null;
+}
+
+/**
+ * main's targets of the python writes in `command`; UNKNOWN_TARGET where the text does not settle one.
+ * `source` is null unless exactly one python runs.
+ */
+function pyTargets(command: string, source: PySource | null): string[] {
+  const targets: string[] = [];
+  const masked = source ? pyMaskSimple(source) : null;
+  for (const match of command.matchAll(PY_MAIN_WRITE_RE)) {
+    let literal: string | undefined;
+    let name: string | undefined;
+    if (match[0].startsWith("open")) {
+      PY_OPEN_ARG_RE.lastIndex = match.index;
+      const arg = PY_OPEN_ARG_RE.exec(command);
+      if (arg) { literal = arg[2]; name = arg[3]; }
+    } else if (match[0].startsWith(".write_")) {
+      const end = match.index + match[0].length;
+      const found = PY_RECEIVER_RE.exec(command.slice(Math.max(0, end - 200), end));
+      if (found) name = found[1] || found[2];
+    }
+    let values: string[] | null = literal ? [literal] : null;
+    if (name && source && masked !== null) values = pyLiterals(source[0], masked, name);
+    targets.push(...(values ?? [UNKNOWN_TARGET]));
+  }
+  return targets;
+}
 
 const isDigit = (c: string): boolean => c >= "0" && c <= "9";
 
@@ -235,7 +363,7 @@ function perlInPlaceFiles(args: string[]): string[] {
 }
 
 /** File targets that `command` writes by a literal reading of its text (G5). */
-export function shellWriteTargets(command: string): string[] {
+export function shellWriteTargets(command: string, main = true): string[] {
   if (
     !command.includes(">") &&
     !command.includes("tee") &&
@@ -252,8 +380,13 @@ export function shellWriteTargets(command: string): string[] {
   let wrapped = false;
   let name: string | null = null;
   let args: string[] = [];
-  let heredocs: Array<[string, boolean]> = [];
+  let heredocs: Array<[string, boolean, number, boolean]> = []; // delimiter, `<<-`, owning command, quoted
   let pythonRan = false;
+  let index = 0; // simple commands seen
+  let pythonRuns = 0;
+  const pythonStdin = new Set<number>(); // commands whose here-document is the python program
+  const sources: PySource[] = [];
+  let rawArgs: string[] = [];
   const variables = new Map<string, string | null>();
   const pending: string[] = []; // assignments before the current command word
   let curDir: string | null = null;
@@ -291,6 +424,13 @@ export function shellWriteTargets(command: string): string[] {
       leading = false;
       if (PYTHON_NAME_RE.test(name)) {
         pythonRan = true;
+        pythonRuns++;
+        let at = 0;
+        while (at < args.length && /^-[uIBEsSOqb]+$/.test(args[at])) at++;
+        if (at + 1 < args.length && args[at] === "-c") {
+          const raw = rawArgs[at + 1];
+          sources.push([args[at + 1], raw.length > 1 && raw[0] === "'" && raw.indexOf("'", 1) === raw.length - 1]);
+        } else if (at === args.length || args[at] === "-") pythonStdin.add(index);
         pyDirs.add(curDir);
       } else if (name === "tee") targets.push(...teeFiles(args).map(locate));
       else if (name === "sed") targets.push(...sedInPlaceFiles(args).map(locate));
@@ -303,6 +443,8 @@ export function shellWriteTargets(command: string): string[] {
     args = [];
     cmdPos = true;
     wrapped = false;
+    rawArgs = [];
+    index++;
   };
   const skipBlanks = (): void => {
     while (i < n && (command[i] === " " || command[i] === "\t")) i += 1;
@@ -316,15 +458,19 @@ export function shellWriteTargets(command: string): string[] {
     } else if (c === "\n") {
       flush("\n");
       i += 1;
-      for (const [delim, strip] of heredocs) {
+      for (const [delim, strip, owner, quoted] of heredocs) {
         // bodies start on the next line
+        const body: string[] = [];
         while (i < n) {
           let end = command.indexOf("\n", i);
           if (end < 0) end = n;
           const line = command.slice(i, end);
           i = Math.min(end + 1, n);
-          if ((strip ? line.replace(/^\t+/, "") : line) === delim) break;
+          const text = strip ? line.replace(/^\t+/, "") : line;
+          if (text === delim) break;
+          body.push(text);
         }
+        if (pythonStdin.has(owner)) sources.push([body.join("\n"), quoted]);
       }
       heredocs = [];
     } else if (c === "#" && (i === 0 || " \t\n;|&()".includes(command[i - 1]))) {
@@ -361,8 +507,9 @@ export function shellWriteTargets(command: string): string[] {
         if (strip) i += 1;
         skipBlanks();
         let delim: string;
+        const quoted = i < n && "'\"\\".includes(command[i]);
         [delim, i] = readWord(command, i);
-        heredocs.push([delim, strip]);
+        heredocs.push([delim, strip, index, quoted]);
       } else if (next === "(") {
         i += 1; // process substitution `<(cmd)`
       } else {
@@ -390,6 +537,7 @@ export function shellWriteTargets(command: string): string[] {
       while (isDigit(command[i])) i += 1;
     } else {
       let word: string;
+      const start = i;
       [word, i] = readWord(command, i);
       if (FIND_EXEC.has(word) && !cmdPos) {
         flush();
@@ -401,6 +549,7 @@ export function shellWriteTargets(command: string): string[] {
         cmdPos = false;
       } else if (!cmdPos) {
         args.push(word);
+        rawArgs.push(command.slice(start, i));
       } else if (ASSIGNMENT_RE.test(word)) {
         pending.push(word); // still at command position
       } else if (COMMAND_KEEP.has(word)) {
@@ -412,6 +561,7 @@ export function shellWriteTargets(command: string): string[] {
         wrapped = true;
       } else {
         name = word.slice(word.lastIndexOf("/") + 1);
+        rawArgs = [];
         args = [];
         cmdPos = false;
         wrapped = false;
@@ -421,7 +571,12 @@ export function shellWriteTargets(command: string): string[] {
   flush();
   if (pythonRan) {
     const base = pyDirs.size === 1 ? [...pyDirs][0] : null;
-    for (const match of command.matchAll(PY_WRITE_RE)) targets.push(match[2] ? inDir(match[2], base) : UNKNOWN_TARGET);
+    let words: string[];
+    if (main) {
+      words = pyTargets(command, pythonRuns === 1 && sources.length === 1 ? sources[0] : null);
+      if ((words.length > 0 || targets.length > 0) && PY_METHOD_WRITE_RE.test(command)) words.push(UNKNOWN_TARGET);
+    } else words = [...command.matchAll(PY_WRITE_RE)].map((match) => match[2] || UNKNOWN_TARGET);
+    targets.push(...words.map((word) => inDir(word, base)));
   }
   return targets;
 }

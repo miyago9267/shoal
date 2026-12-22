@@ -110,6 +110,9 @@ class DeclarationParserTests(unittest.TestCase):
                               ({"SHOAL_GUARD_R1": "declare"}, "declare"), ({"SHOAL_GUARD_R1": "advise"}, "advise"),
                               ({"SHOAL_GUARD_R1": "classified"}, "classified"), ({"SHOAL_GUARD_R1": "off"}, "off")):
                 self.assertEqual(guard.resolve_r1(host, env), want, (host, env))
+            # M15: `small` is claude only; elsewhere the host default
+            want = "small" if host == "claude" else default
+            self.assertEqual(guard.resolve_r1(host, {"SHOAL_GUARD_R1": "small"}), want, host)
         # a host that cannot gate keeps v3.1.0, whatever is asked
         for host in ("",):
             for value in ("", "declare", "strict", "advise", "bogus", "classified"):
@@ -249,6 +252,148 @@ def claude_start(role="shoal:executor", **kw):
     """The SubagentStart payload (tests/fixtures/claude_subagent_start_shape.json): the new subagent's id and type."""
     return {"session_id": "sess-1", "prompt_id": "p-1", "cwd": "WORK", "hook_event_name": "SubagentStart",
             "agent_id": "ag-1", "agent_type": role, "transcript_path": "/x/y.jsonl", **kw}
+
+
+class SmallModeTests(CliCase):
+    """M15 (`SHOAL_GUARD_R1=small`, claude only) and M16.2 (main's shell writes to text documents)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.git("init", "-q")
+        for name in ("a.py", "b.py", "notes.md", "auth_util.py", "hooks/x.py", ".claude/settings.json",
+                     "config/ai/claude/settings.json", ".github/workflows/ci.yml", "db/migrations/1.sql", ".env"):
+            self.make(name)
+            self.git("add", "-f", name)
+        self.guard_run(claude_prompt(cwd=self.work))
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-C", self.work, *args], check=True, capture_output=True)
+
+    def make(self, name: str) -> None:
+        os.makedirs(os.path.dirname(self.path(name)), exist_ok=True)
+        Path(self.path(name)).write_text("x = 1\n", encoding="utf-8")
+
+    def guard_run(self, payload, **env: str) -> str:
+        return self.run_guard("claude", payload, **{"SHOAL_GUARD_R1": "small", **env})
+
+    def edit(self, name: str = "a.py", old: str = "x = 1", new: str = "x = 2", prompt_id: str = "p-1",
+             env=None, **tool_input) -> str:
+        payload = {"file_path": self.path(name), "old_string": old, "new_string": new, **tool_input}
+        return self.guard_run(claude_tool("Edit", payload, cwd=self.work, prompt_id=prompt_id), **(env or {}))
+
+    def bash(self, command: str, **env: str) -> str:
+        return self.guard_run(claude_tool("Bash", {"command": command}, cwd=self.work), **env)
+
+    def stop(self) -> str:
+        return self.guard_run({"session_id": "sess-1", "prompt_id": "p-1", "cwd": self.work,
+                               "hook_event_name": "Stop", "stop_hook_active": False})
+
+    def test_twenty_lines_pass_and_twenty_one_are_denied(self) -> None:
+        self.assertIn("deny", self.edit(new="y\n" * 21))
+        self.assertIn("deny", self.edit(old="y\n" * 21, new=""))
+        self.assertEqual(self.edit(new="y\n" * 20), "")
+        self.assertEqual(self.log_records()[-1]["rule"], "small")
+
+    def test_lines_accumulate_over_the_turn_and_reset_on_the_next(self) -> None:
+        self.assertEqual(self.edit(new="y\n" * 12), "")
+        self.assertEqual(self.edit(new="y\n" * 8), "")
+        out = self.edit()
+        self.assertIn("deny", out)
+        self.assertIn("20 lines", out)
+        self.assertIn("#direct", out)
+        self.assertIn("applier", out)
+        self.guard_run(claude_prompt(cwd=self.work, prompt_id="p-2", prompt="next"))
+        self.assertEqual(self.edit(new="y\n" * 20, prompt_id="p-2"), "")
+
+    def test_a_second_file_is_denied_until_the_next_turn(self) -> None:
+        self.assertEqual(self.edit(), "")
+        self.assertIn("one file", self.edit("b.py"))
+        self.assertEqual(self.edit(), "")
+        self.assertEqual(self.edit("notes.md", new="y\n" * 50), "")  # text documents stay outside the budget
+        self.guard_run(claude_prompt(cwd=self.work, prompt_id="p-2", prompt="next"))
+        self.assertEqual(self.edit("b.py", prompt_id="p-2"), "")
+
+    def test_only_a_plain_edit_of_a_tracked_file_qualifies(self) -> None:
+        self.make("new.py")
+        self.assertIn("tracked", self.edit("new.py"))
+        self.assertIn("tracked", self.edit("missing.py"))
+        self.assertIn("replace_all", self.edit(replace_all=True))
+        self.assertIn("deny", self.edit(old=None))
+        for tool in ("Write", "MultiEdit", "NotebookEdit"):
+            payload = claude_tool(tool, {"file_path": self.path("a.py"), "content": "y"}, cwd=self.work)
+            self.assertIn("deny", self.guard_run(payload), tool)
+        self.assertIn("deny", self.bash("echo x > a.py"))
+
+    def test_git_environment_does_not_change_the_answer(self) -> None:
+        other = self.sandbox.tmpdir
+        self.assertEqual(self.edit(env={"GIT_DIR": other, "GIT_INDEX_FILE": os.path.join(other, "i")}), "")
+
+    def test_sensitive_files_are_denied_also_through_a_symlink(self) -> None:
+        for name in ("auth_util.py", "hooks/x.py", ".claude/settings.json", "config/ai/claude/settings.json",
+                     ".github/workflows/ci.yml", "db/migrations/1.sql", ".env"):
+            self.assertIn("sensitive", self.edit(name), name)
+        os.symlink(self.path("hooks/x.py"), self.path("plain.py"))
+        self.assertIn("sensitive", self.edit("plain.py"))
+        os.symlink(self.path("a.py"), self.path("secret_link.py"))
+        self.assertIn("sensitive", self.edit("secret_link.py"))
+
+    def test_sensitive_is_judged_inside_the_repository_and_by_word(self) -> None:
+        blocked = ("auth_service.ts", "userAuth.ts", "OAuthClient.py", "tokens.py", "hooks/x.sh",
+                   "config/ai/claude/mcp.json", "config/ai/x.toml", ".claude.json")
+        allowed = ("author.py", "tokenizer.py", "config/ai/notes.py")
+        for name in blocked + allowed:
+            self.make(name)
+            self.git("add", "-f", name)
+        for name in blocked:
+            self.assertIn("sensitive", self.edit(name), name)
+        for index, name in enumerate(allowed):
+            turn = "p-%d" % (index + 2)
+            self.guard_run(claude_prompt(cwd=self.work, prompt_id=turn, prompt="next"))
+            self.assertEqual(self.edit(name, prompt_id=turn), "", name)
+
+    def test_directories_above_the_repository_do_not_count(self) -> None:
+        for index, (repo, expected) in enumerate(((".claude/worktrees/x", ""), ("auth/hooks/y", ""),
+                                                  ("secrets/z", "sensitive"), (".ssh/w", "sensitive"))):
+            self.make(repo + "/src/a.py")
+            subprocess.run(["git", "-C", self.path(repo), "init", "-q"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", self.path(repo), "add", "-f", "src/a.py"], check=True, capture_output=True)
+            turn = "p-%d" % (index + 2)
+            self.guard_run(claude_prompt(cwd=self.work, prompt_id=turn, prompt="next"))
+            out = self.edit(repo + "/src/a.py", prompt_id=turn)
+            self.assertIn(expected, out, repo)
+            self.assertEqual(out == "", expected == "", repo)
+
+    def test_a_small_edit_is_a_change_until_it_is_checked(self) -> None:
+        self.assertEqual(self.edit(), "")
+        self.assertIn("block", self.stop())
+        self.guard_run(claude_prompt(cwd=self.work, prompt_id="p-1", prompt="again"))
+        self.assertEqual(self.edit(), "")
+        self.assertEqual(self.bash("python3 a.py"), "")
+        self.assertEqual(self.stop(), "")
+
+    def test_the_default_and_other_hosts_stay_strict(self) -> None:
+        self.assertIn("deny", self.edit(env={"SHOAL_GUARD_R1": ""}))
+        payload = {"session_id": "s2", "turn_id": "t1", "cwd": self.work, "hook_event_name": "PreToolUse",
+                   "tool_name": "apply_patch",
+                   "tool_input": {"command": "*** Begin Patch\n*** Update File: a.py\n+y\n*** End Patch\n"}}
+        self.assertIn("deny", self.run_guard("codex", payload, SHOAL_GUARD_R1="small"))
+
+    def test_main_shell_writes_to_text_documents_are_allowed(self) -> None:
+        py = "python3 - <<'EOF'\np = 'notes.md'\ns = open(p).read()\nopen(p, 'w').write(s)\nEOF"
+        for mode in ("", "small", "declare", "classified"):
+            for command in (py, "echo x >> notes.md", "echo x | tee notes.md /tmp/x.py"):
+                self.assertEqual(self.bash(command, SHOAL_GUARD_R1=mode), "", (mode, command))
+                self.assertEqual(self.log_records()[-1]["rule"], "text", (mode, command))
+        self.assertEqual(self.stop(), "")  # not a change
+        os.symlink(self.path("a.py"), self.path("link.md"))
+        for command in ("echo x | tee notes.md b.py", "echo x > link.md", "echo x > $OUT.md",
+                        py.replace("s = open", "p = sys.argv[1]\ns = open")):
+            self.assertIn("deny", self.bash(command), command)
+
+    def test_a_verify_role_may_not_write_repo_text_documents(self) -> None:
+        payload = claude_tool("Bash", {"command": "echo x > notes.md"}, cwd=self.work, agent_id="ag-1",
+                              agent_type="shoal:verifier")
+        self.assertIn("deny", self.guard_run(payload))
 
 
 class LogAttributionTests(CliCase):
@@ -573,7 +718,7 @@ class ClaudeAdapterTests(CliCase):
     def test_g5_shadow_logs_would_deny_and_prints_nothing(self) -> None:
         self.run_guard("claude", claude_prompt(cwd=self.work), SHOAL_GUARD="shadow")
         self.write_turn("sess-1", "p-1", "mechanical")
-        out = self.run_guard("claude", claude_tool("Bash", {"command": "echo x > out.txt"}, cwd=self.work), SHOAL_GUARD="shadow")
+        out = self.run_guard("claude", claude_tool("Bash", {"command": "echo x > out.py"}, cwd=self.work), SHOAL_GUARD="shadow")
         self.assertEqual(out, "")
         self.assertEqual((self.log_records()[-1]["decision"], self.log_records()[-1]["rule"]), ("would_deny", "R1"))
 
@@ -589,10 +734,10 @@ class ClaudeAdapterTests(CliCase):
     def test_g5_leaves_other_hosts_and_subagents_alone(self) -> None:
         self.write_turn("sess-1", "p-1", "judgment")
         self.run_guard("claude", claude_prompt(cwd=self.work))
-        self.assertEqual(self.run_guard("claude", claude_tool("Bash", {"command": "echo x > out.txt"}, cwd=self.work,
+        self.assertEqual(self.run_guard("claude", claude_tool("Bash", {"command": "echo x > out.py"}, cwd=self.work,
                                                               agent_id="a1", agent_type="executor")), "")
         codex = {"session_id": "sess-1", "turn_id": "p-1", "cwd": self.work, "hook_event_name": "PreToolUse",
-                 "tool_name": "Bash", "tool_input": {"command": "echo x > out.txt"}}
+                 "tool_name": "Bash", "tool_input": {"command": "echo x > out.py"}}
         self.assertEqual(self.run_guard("codex", codex), "")
 
     def test_g5_an_allowed_shell_write_does_not_count_toward_r2(self) -> None:
@@ -870,7 +1015,7 @@ class DeclareCliTests(CliCase):
         self.assertEqual(codex(CodexAdapterTests.tool("apply_patch", {"command": patch}, cwd=self.work)), "")
         self.assertEqual(self.log_records()[-1]["rule"], "declared")
         codex(CodexAdapterTests.prompt(cwd=self.work, turn_id="019f-t2"))
-        heredoc = "cat > f.txt <<'EOF'\nhi\nEOF"
+        heredoc = "cat > f.py <<'EOF'\nhi\nEOF"
         out = json.loads(codex(CodexAdapterTests.tool("Bash", {"command": heredoc}, cwd=self.work, turn_id="019f-t2")))
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
         # a subagent's declaration is ignored

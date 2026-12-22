@@ -194,12 +194,58 @@ M14），`SHOAL_GUARD_R1=declare` 可手動選用。
 | `strict` | Claude（2026-11-19 起，guard-declared-direct M14）、Codex（3.3.0 起）、Grok、agy、OpenCode（3.6.0 起） | enforce 時 deny，除非本輪有：已派出的 write role，或使用者的 `#direct`（或 `SHOAL_GUARD_DIRECT=1`），或目標在豁免路徑。`: shoal-direct ...` 只是普通的空指令（不寫 state、不寫 log、不放行），分類檔（包含 `parent_local`）沒有作用。訊息只列兩個出口：派 `executor`／`applier`，或請使用者加 `#direct`。shadow 記 `would_deny` |
 | `declare` | 以 `SHOAL_GUARD_R1=declare` 選用（Claude 2026-10-25 起曾是預設，2026-11-19 起改 `strict`） | enforce 時 deny，除非本輪有：已派出的 write role、使用者的 `#direct` 或 `SHOAL_GUARD_DIRECT=1`、main 的宣告（下一節），或分類檔的 `role` 是 `parent_local`。沒有分類檔、或其他 `role`，都不影響結果。shadow 記 `would_deny` |
 | `classified` | 無（可選；3.6.0 前的 OpenCode 預設） | 3.1.0 的規則：只有分類檔把本輪標成 `judgment` 或 `mechanical` 時才擋（Claude：deny；其他 host 只提醒） |
+| `small` | 以 `SHOAL_GUARD_R1=small` 選用，只有 Claude 有效（其他 host 落回自己的預設） | 與 `strict` 相同，另有一個小改出口（下面「小改出口」，guard-declared-direct M15） |
 | `off` | 無 | 關掉 R1 與 G5。硬規則（LEAF、VERIFY_EDIT）、G4、R2 不受影響 |
 
 未設定、空字串、無法辨識的值，或在不能閘控的 host 上設 `strict`／`declare`，都用該 host 的預設
 （五個 host 都是 `strict`，Claude 自 2026-11-19 起；3.6.0 前 OpenCode 是 `classified`）。
 `declare`、`classified`、`off` 的行為與 3.2.1 相同。
 被 deny 的改檔與 shell 寫檔不計入 R2 的檔案數，也不會在同一次呼叫送出 R2 提醒。
+
+### 小改出口：`SHOAL_GUARD_R1=small`
+
+main 的改檔呼叫在以下條件全部成立時放行，log 記 rule `small`；任一不成立就 deny，訊息指出是哪一條，並列出派工與
+`#direct` 兩個出口：
+
+1. 工具是 `Edit`，且沒有 `replace_all`。`Write`、`MultiEdit`、`NotebookEdit` 與 shell 寫檔不走這個出口。
+2. 目標（解開 symlink 後）是已存在、被 git 追蹤的一般檔案。查詢用 `git ls-files`（1 秒逾時、忽略 `GIT_*`
+   環境變數），失敗視為不成立。
+3. 同一回合只有一個這樣的檔案。
+4. 同一回合累計不超過 20 行，每次以 `old_string` 與 `new_string` 行數較大者計。放行時就累加，之後工具本身
+   失敗或被 chain 成員擋下也不退回。
+5. 目標不是敏感檔。
+
+放行的小改算 B2 的 change，回合結束前要有檢查。文字文件、豁免路徑、`#direct`、`SHOAL_GUARD_DIRECT=1`
+與已派出 write role 的行為不變，也不計入額度。
+
+敏感檔比對目標在所屬 repo 內的相對路徑，工具給的路徑與解開 symlink 後的路徑都比；repo 上層的目錄名不算，
+但 repo 本身位於 `.ssh`、`secrets`、`.secrets`、`credentials`、`.credentials`、`.aws`、`.gnupg`、`.kube`、`.age`
+之內時整個視為敏感。正本是 `hooks/shoal_guard.py` 的 `is_sensitive` 與它用的常數：
+
+- 任一目錄是 `hooks`、`.githooks`、`.husky`、`guard`、`.claude`、`.claude-plugin`、`.codex`、`.gemini`、
+  `.antigravity`、`.grok`、`.opencode`、`.agents`、`.cursor`、`.github`、`.gitlab`、`.circleci`、`migrations`、
+  `migrate`、`secrets`、`.secrets`、`.ssh`。
+- 目錄名或檔名中的詞（依非英文字母與 camelCase 切開，含複數）是 `auth`、`authn`、`authz`、`oauth`、
+  `authentication`、`authorization`、`token`、`guard`、`hook`、`secret`、`credential`、`password`、`passwd`、
+  `permission`。`userAuth.ts` 擋，`author.py`、`tokenizer.py` 放行。
+- `config/ai/` 之下的 `.json`、`.toml`、`.yaml`、`.yml`（dotfile 的 agent 設定來源）。
+- 檔名開頭是 `.env`、`.gitlab-ci`、`jenkinsfile`、`azure-pipelines`、`cloudbuild`、`settings`、
+  `.pre-commit-config`、`opencode.json`、`.mcp.json`、`.claude.json`、`id_rsa`、`id_ed25519`、`.npmrc`、
+  `.netrc`、`.pypirc`、`.travis`、`.drone`、`bitbucket-pipelines`。
+- 副檔名是 `.env`、`.pem`、`.key`、`.p12`、`.pfx`、`.jks`、`.keystore`。
+
+額度記在本機 state 檔；該檔毀損時額度歸零（與 guard 其他 state 一樣 fail-open）。
+
+### main 的 shell 寫入文字文件
+
+所有 R1 模式下，main 的 shell 指令寫入的每個目標都已知，且是文字文件（副檔名同 R1）或豁免路徑時放行，
+log 記 rule `text`，不算 change。verify 類 role（E1）不因此放寬。
+
+main 的 Python 寫檔目標是變數、該變數每次綁定都是單一字串常值（含 `Path('...')`）時，guard 用那些常值當目標。
+只有「單純腳本」才解（條件見 guard-declared-direct M16）：import 白名單是 `collections`、`csv`、`datetime`、
+`difflib`、`fnmatch`、`glob`、`hashlib`、`io`、`itertools`、`json`、`math`、`os`、`pathlib`、`re`、`shutil`、`string`、
+`sys`、`textwrap`、`time`、`tomllib`、`yaml`；變數的每次出現只能是頂層常值綁定、`open(x`、`Path(x`、
+`print(x` 或 `x.read_text(` 這類讀寫呼叫。其他情況一律當目標未知。subagent 不解變數。
 
 ### subagent 改檔規則：`SHOAL_GUARD_SUBAGENT_WRITE`
 

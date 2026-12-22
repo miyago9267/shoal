@@ -1499,12 +1499,12 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "deny", "rule": "R1"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x >> notes.txt"}, "expect": {"decision": "deny", "rule": "R1"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x >| out.txt"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x >> notes.py"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x >| out.py"}, "expect": {"decision": "deny", "rule": "R1"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "make 2> err.log"}, "expect": {"decision": "deny", "rule": "R1"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "make &> all.log"}, "expect": {"decision": "deny", "rule": "R1"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cat <<EOF > out.txt\nbody\nEOF"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cat <<EOF > out.py\nbody\nEOF"}, "expect": {"decision": "deny", "rule": "R1"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo a; echo b > c"}, "expect": {"decision": "deny", "rule": "R1"}}
    ]
   },
@@ -1513,8 +1513,8 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x | tee out.txt"}, "expect": {"decision": "deny", "rule": "R1"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x | tee -a out.txt"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x | tee out.py"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x | tee -a out.py"}, "expect": {"decision": "deny", "rule": "R1"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "make 2>&1 | tee build.log"}, "expect": {"decision": "deny", "rule": "R1"}}
    ]
   },
@@ -1534,7 +1534,7 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "mechanical"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "deny", "rule": "R1"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "deny", "rule": "R1"}}
    ]
   },
   {
@@ -1597,13 +1597,13 @@
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > /tmp/g5-vector"}, "expect": {"decision": "none"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > ${TMPDIR}/out.txt"}, "expect": {"decision": "none"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > \"${TMPDIR}/out.txt\""}, "expect": {"decision": "none"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > ${TMPDIR}/out.py"}, "expect": {"decision": "none"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > \"${TMPDIR}/out.py\""}, "expect": {"decision": "none"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x | tee ${TMPDIR}/o"}, "expect": {"decision": "none"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > $TMPDIR/sub.txt"}, "expect": {"decision": "none"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > .ai/notes.md"}, "expect": {"decision": "none"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > ~/.claude/projects/p/x.jsonl"}, "expect": {"decision": "none"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > rel.txt", "cwd": "$TMPDIR"}, "expect": {"decision": "none"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > rel.py", "cwd": "$TMPDIR"}, "expect": {"decision": "none"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > ../tmpdir/x"}, "expect": {"decision": "none"}}
    ]
   },
@@ -1612,8 +1612,8 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > rel.txt", "cwd": "$WORK"}, "expect": {"decision": "deny", "rule": "R1"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > ../out.txt", "cwd": "$TMPDIR"}, "expect": {"decision": "deny", "rule": "R1"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > rel.py", "cwd": "$WORK"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > ../out.py", "cwd": "$TMPDIR"}, "expect": {"decision": "deny", "rule": "R1"}}
    ]
   },
   {
@@ -1628,7 +1628,7 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "exploration"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "allow", "rule": "uncounted"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "allow", "rule": "uncounted"}}
    ]
   },
   {
@@ -1636,7 +1636,7 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t2"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t2", "command": "echo x > out.txt"}, "expect": {"decision": "allow", "rule": "uncounted"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t2", "command": "echo x > out.py"}, "expect": {"decision": "allow", "rule": "uncounted"}}
    ]
   },
   {
@@ -1669,9 +1669,9 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1", "direct": true}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "allow", "rule": "direct"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "allow", "rule": "direct"}},
     {"write_turn": {"session": "s1", "turn_id": "t2", "role": "judgment"}, "event": {"kind": "prompt", "turn_id": "t2"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t2", "command": "echo x > out.txt"}, "expect": {"decision": "deny", "rule": "R1"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t2", "command": "echo x > out.py"}, "expect": {"decision": "deny", "rule": "R1"}}
    ]
   },
   {
@@ -1680,7 +1680,7 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "allow", "rule": "direct"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "allow", "rule": "direct"}}
    ]
   },
   {
@@ -1688,12 +1688,12 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "deny", "rule": "R1"}},
     {"event": {"kind": "tool", "tool_kind": "dispatch", "turn_id": "t1", "dispatched_role": "scout"}, "expect": {"decision": "allow", "rule": "dispatch"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "deny", "rule": "R1"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "deny", "rule": "R1"}},
     {"event": {"kind": "tool", "tool_kind": "dispatch", "turn_id": "t1", "dispatched_role": "executor"}, "expect": {"decision": "allow", "rule": "dispatch_pending"}},
     {"event": {"kind": "subagent_start", "role": "executor", "turn_id": "t1"}, "expect": {"decision": "state", "rule": "dispatch_started"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "allow", "rule": "dispatched"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "allow", "rule": "dispatched"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "sed -i s/a/b/ f"}, "expect": {"decision": "allow", "rule": "dispatched"}}
    ]
   },
@@ -1704,7 +1704,7 @@
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
     {"event": {"kind": "tool", "tool_kind": "dispatch", "turn_id": "t1", "dispatched_role": "shoal:applier"}, "expect": {"decision": "allow", "rule": "dispatch_pending"}},
     {"event": {"kind": "subagent_start", "role": "shoal:applier", "turn_id": "t1"}, "expect": {"decision": "state", "rule": "dispatch_started"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "allow", "rule": "dispatched"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "allow", "rule": "dispatched"}}
    ]
   },
   {
@@ -1714,7 +1714,7 @@
    "log_contains": ["would_deny", "R1"],
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "would_deny", "rule": "R1"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "would_deny", "rule": "R1"}}
    ]
   },
   {
@@ -1723,9 +1723,9 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt", "is_subagent": true, "role": "executor"}, "expect": {"decision": "none"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "none"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt", "is_subagent": true, "role": "verifier"}, "expect": {"decision": "none"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py", "is_subagent": true, "role": "executor"}, "expect": {"decision": "none"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "none"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py", "is_subagent": true, "role": "verifier"}, "expect": {"decision": "none"}}
    ]
   },
   {
@@ -1735,7 +1735,7 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "none"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "none"}}
    ]
   },
   {
@@ -1745,7 +1745,7 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "none"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "none"}}
    ]
   },
   {
@@ -1755,7 +1755,7 @@
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
     {"event": {"kind": "turn_boundary", "turn_id": "t1"}, "expect": {"decision": "state"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "none"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "none"}}
    ]
   },
   {
@@ -1763,14 +1763,14 @@
    "env": {"SHOAL_GUARD": "off"},
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt"}, "expect": {"decision": "none"}}
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py"}, "expect": {"decision": "none"}}
    ]
   },
   {
    "name": "g5_missing_session_id_skips_a_write_only",
    "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}},
    "steps": [
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.txt", "session_id": null}, "expect": {"decision": "skip", "skip_reason": "missing_id"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > out.py", "session_id": null}, "expect": {"decision": "skip", "skip_reason": "missing_id"}},
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "ls -la", "session_id": null}, "expect": {"decision": "none"}}
    ]
   },
@@ -3384,7 +3384,7 @@
    "steps": [
     {"event": {"kind": "prompt", "turn_id": "t1", "direct": true}, "expect": {"decision": "state"}},
     {"event": {"kind": "tool", "tool_kind": "edit", "turn_id": "t1", "paths": ["$WORK/src/a"]}, "expect": {"decision": "allow", "rule": "direct"}},
-    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > $TMPDIR/out.txt"}, "expect": {"decision": "none"}},
+    {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > $TMPDIR/out.py"}, "expect": {"decision": "none"}},
     {"event": {"kind": "stop", "turn_id": "t1", "stop_hook_active": false}, "expect": {"decision": "none"}}
    ]
   },
@@ -7240,7 +7240,7 @@
  {"name": "g5_shell_var_and_cd_into_repo_or_unknown_still_denied", "setup": {"turn": {"session": "s1", "turn_id": "t1", "role": "judgment"}}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "R=$WORK/src; echo x > $R/a.py"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd $WORK && sed -i '' 's/a/b/' a.py"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "S=$(mktemp -d); echo x > $S/f"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd - && echo x > f"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd /tmp/g5 && cd $WORK && echo x > f"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd /tmp/g5 && echo x > ../../g5-escape"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd /tmp/g5 || exit 1; echo x > f"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "(cd /tmp/g5 && echo x > f)"}, "expect": {"decision": "deny", "rule": "R1"}}]},
  {"name": "e1_watcher_shell_var_and_cd_into_tmp_allowed_repo_denied", "host": "claude", "env": {"SHOAL_GUARD": "enforce", "SHOAL_GUARD_SUBAGENT_WRITE": null}, "steps": [{"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "S=/tmp/w; npm test > $S/w.log", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "none"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd /private/tmp/w && npm test > w.log 2>&1", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "none"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd $WORK && npm test > w.log", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "deny", "rule": "E1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "R=$WORK/src; npm test > $R/w.log", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "deny", "rule": "E1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "S=$(mktemp -d); npm test > $S/w.log", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "deny", "rule": "E1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "cd - && npm test > w.log", "is_subagent": true, "role": "watcher"}, "expect": {"decision": "deny", "rule": "E1"}}]},
   {"name": "stop_claude_declared_edit_then_stop_does_not_block", "env": {"SHOAL_GUARD_R1": "declare"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": ": shoal-direct \"small fix\""}, "expect": {"decision": "state", "rule": "declare"}}, {"event": {"kind": "tool", "tool_kind": "edit", "turn_id": "t1", "paths": ["$WORK/src/a"]}, "expect": {"decision": "allow", "rule": "declared"}}, {"event": {"kind": "stop", "turn_id": "t1", "stop_hook_active": false}, "expect": {"decision": "none"}}]},
-  {"name": "stop_claude_declared_shell_write_then_stop_does_not_block", "env": {"SHOAL_GUARD_R1": "declare"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": ": shoal-direct \"small fix\""}, "expect": {"decision": "state", "rule": "declare"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo hi > $WORK/src/a.txt"}, "expect": {"decision": "allow", "rule": "declared"}}, {"event": {"kind": "stop", "turn_id": "t1", "stop_hook_active": false}, "expect": {"decision": "none"}}]},
+  {"name": "stop_claude_declared_shell_write_then_stop_does_not_block", "env": {"SHOAL_GUARD_R1": "declare"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": ": shoal-direct \"small fix\""}, "expect": {"decision": "state", "rule": "declare"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo hi > $WORK/src/a.py"}, "expect": {"decision": "allow", "rule": "declared"}}, {"event": {"kind": "stop", "turn_id": "t1", "stop_hook_active": false}, "expect": {"decision": "none"}}]},
   {"name": "stop_claude_direct_prompt_edit_then_stop_does_not_block", "env": {"SHOAL_GUARD_R1": "declare"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1", "direct": true}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "edit", "turn_id": "t1", "paths": ["$WORK/src/a"]}, "expect": {"decision": "allow", "rule": "direct"}}, {"event": {"kind": "stop", "turn_id": "t1", "stop_hook_active": false}, "expect": {"decision": "none"}}]},
   {
    "name": "exempt_claude_plans",
@@ -7341,6 +7341,10 @@
     {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": ": shoal-direct \"fix typo\""}, "expect": {"decision": "none"}},
     {"event": {"kind": "tool", "tool_kind": "edit", "tool_name": "Edit", "turn_id": "t1", "paths": ["$WORK/src/a"]}, "expect": {"decision": "deny", "rule": "R1", "reason": "Shoal dispatch guard: the main session does not edit files itself. Dispatch a write-capable role (executor or applier), or ask the user to add #direct to the prompt."}}
    ]
-  }
+  },
+  {"name": "m16_main_shell_text_document_writes_are_allowed", "env": {"SHOAL_GUARD_R1": "strict"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x >> notes.md"}, "expect": {"decision": "allow", "rule": "text"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "python3 - <<'EOF'\np = 'a.md'\nopen(p, 'w').write('x')\nEOF"}, "expect": {"decision": "allow", "rule": "text"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x | tee a.md b.py"}, "expect": {"decision": "deny", "rule": "R1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "python3 -c \"p=x; open(p,'w')\""}, "expect": {"decision": "deny", "rule": "R1"}}]},
+  {"name": "m16_verify_role_text_write_in_repo_still_denied", "env": {"SHOAL_GUARD_R1": "strict"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "echo x > notes.md", "is_subagent": true, "role": "shoal:verifier"}, "expect": {"decision": "deny", "rule": "E1"}}]},
+  {"name": "m15_small_is_the_default_on_opencode", "host": "opencode", "env": {"SHOAL_GUARD_R1": "small", "SHOAL_GUARD": "enforce"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "edit", "tool_name": "edit", "turn_id": "t1", "paths": ["$WORK/a.py"]}, "expect": {"decision": "deny", "rule": "R1"}}]},
+  {"name": "m16_subagent_reading_is_unchanged", "env": {"SHOAL_GUARD_R1": "strict"}, "steps": [{"event": {"kind": "prompt", "turn_id": "t1"}, "expect": {"decision": "state"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "python3 - <<'EOF'\ndef f(p='/elsewhere/o.txt'):\n    open(p,'w')\nf('a.py')\nEOF", "is_subagent": true, "role": "shoal:verifier"}, "expect": {"decision": "deny", "rule": "E1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "python3 - <<'EOF'\np='/elsewhere/o.txt'\nopen(p,'w')\nEOF", "is_subagent": true, "role": "shoal:verifier"}, "expect": {"decision": "deny", "rule": "E1"}}, {"event": {"kind": "tool", "tool_kind": "shell", "turn_id": "t1", "command": "python3 - <<'EOF'\nopen('a.py').read(); open('/elsewhere/o.txt','w')\nEOF", "is_subagent": true, "role": "shoal:verifier"}, "expect": {"decision": "deny", "rule": "E1"}}]}
  ]
 }
