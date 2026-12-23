@@ -239,7 +239,7 @@ class CalibrationTests(unittest.TestCase):
     EXPECTED = {
         "claude": {
             "scout": "haiku",  # [roles.scout].model 的 pin，不是 tier pin
-            "applier": "haiku",
+            "applier": "opus",  # [roles.applier].model 的 pin
             "executor": "opus",  # [roles.executor].model 的 pin
             "plan-critic": "opus",  # [roles.plan-critic].model 的 pin
             "verifier": "opus",
@@ -427,7 +427,7 @@ class ExplainTests(unittest.TestCase):
         out = self.explain("claude")
         # scout、applier、executor 是手動 pin，不走規則；選模過程看 strong tier 的 researcher
         applier = out.split("applier  tier=fast")[1].split("\n\n")[0]
-        self.assertIn("結果：haiku（手動指定 [roles.applier].model）", applier)
+        self.assertIn("結果：opus（手動指定 [roles.applier].model）", applier)
         ruled = out.split("researcher  tier=strong")[1].split("\n\n")[0]
         self.assertIn("capability 1 低於 strong 門檻 4", ruled)
         self.assertRegex(ruled, r"(?m)^  \* anthropic/opus +capability=4 cost=4$")

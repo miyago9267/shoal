@@ -65,7 +65,7 @@
   <text x="66" y="396" class="mono fg">applier</text>
   <rect x="280" y="378" width="52" height="26" rx="13" class="green"/><text x="291" y="396" class="pill">fast</text>
   <text x="398" y="396" class="small fg">write</text>
-  <text x="558" y="396" class="cell fg">sonnet</text>
+  <text x="558" y="396" class="cell fg">opus</text>
   <text x="718" y="396" class="cell fg">gpt-6-luna</text>
   <text x="878" y="396" class="cell fg">gemini-flash</text>
   <text x="1038" y="396" class="cell muted">—</text>

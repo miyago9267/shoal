@@ -26,7 +26,7 @@
 ## Principles
 
 1. 分工不變：改檔仍由 role 做；`#direct` 照舊是唯一讓 main 改檔的出口。
-2. 簡單工作走最便宜的 lane：`[fast]` applier（Claude 上是 haiku）、
+2. 簡單工作走最便宜的 lane：`[fast]` applier（Claude 上原為 haiku，2026-12-23 起是 opus）、
    effort `low`、短 brief、不排 plan-critic 或 verifier。
 3. 嚴謹路線只在觸發條件時啟動，條件與現在相同。
 4. 每次 hook 的額外延遲要能量測，並有目標值。
@@ -35,7 +35,7 @@
 
 | # | 問題 | 建議 |
 | --- | --- | --- |
-| D1 | `#fast` 的意思 | 改為「整個 session 走輕量 lane」：簡單工作派 haiku applier、effort low、跳過選配審查；main 仍不改檔。main 改檔只留給 `#direct` |
+| D1 | `#fast` 的意思 | 改為「整個 session 走輕量 lane」：簡單工作派 applier（原為 haiku，2026-12-23 起是 opus）、effort low、跳過選配審查；main 仍不改檔。main 改檔只留給 `#direct` |
 | D2 | 什麼算簡單工作 | 單一目的、範圍已知（檔案或 symbol 已點名）、不碰觸發條件、預期 10 分鐘內完成。不設行數或檔數門檻（pilotfish 原則：不用數字門檻擋派工） |
 | D3 | 輕量 lane 的 brief | 目標、檔案、完成條件三項；不要求附計畫，role 只跑自己改動相關的檢查 |
 | D4 | hook 延遲目標 | 每次 p50 ≤ 150ms（目前 300–450ms） |

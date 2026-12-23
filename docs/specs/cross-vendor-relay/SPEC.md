@@ -45,7 +45,7 @@ Phase 1 只做 Claude host 把 `executor`、`applier` 交給 Codex。
 | # | 問題 | 建議 |
 | --- | --- | --- |
 | D1 | relay 設定放哪 | `hosts/<host>/binding.toml` 新增 `[relay.roles]`，例如 `executor = "codex"`；沒寫的 role 一律 native。vendor 的指令與權限對應放 `core/vendors.toml`，host 中立 |
-| D2 | 被 relay 的 role 在 host 裡長什麼樣 | render 照樣產出同名 subagent（`executor.md`），內容換成 relay 外殼：組 brief、呼叫 runner、轉交 hand-back。外殼只負責轉手，模型由 binding 的 `[relay] shell_model` 釘住（Claude 為 `haiku`，與 applier 現行的 pin 一致），不經 core tier 解析 |
+| D2 | 被 relay 的 role 在 host 裡長什麼樣 | render 照樣產出同名 subagent（`executor.md`），內容換成 relay 外殼：組 brief、呼叫 runner、轉交 hand-back。外殼只負責轉手，模型由 binding 的 `[relay] shell_model` 釘住（Claude 為 `haiku`，與 applier 當時的 pin 一致；applier 2026-12-23 起改用 opus），不經 core tier 解析 |
 | D3 | runner | `tools/shoal_relay.py`，一支 Python 腳本（與 repo 其他工具一致）。輸入 vendor、role、cwd、brief 檔；負責組指令、關 stdin、逾時、收輸出、驗 schema，stdout 只印正規化後的 hand-back JSON。`[relay.roles]` 非空時（與 D3a 同一個條件），render 才把它打包進 plugin（`plugins/claude/tools/shoal_relay.py`），外殼以 `${CLAUDE_PLUGIN_ROOT}/tools/shoal_relay.py` 呼叫；安裝後的 host 不依賴 repo checkout |
 | D3a | relay 條款放哪 | relay 專用的 policy 條款放在 relay-only addendum，只有 `[relay.roles]` 非空時才併入 dist；沒開 relay 的 host，dist 與變更前位元組相同 |
 | D4 | hand-back 格式 | `core/contracts/handback.schema.json`：`status`（done / blocked / failed）、`summary`、`changed_files`、`checks`（cmd、exit、decisive_line）、`unverified`、`vendor`、`session_id`、`usage`。Codex 用 `--output-schema` 加 `-o` 取得；exit 0 但檔案空或不合 schema 視為 failed |

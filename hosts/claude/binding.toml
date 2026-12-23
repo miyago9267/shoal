@@ -84,8 +84,8 @@ model = "haiku"
 effort = "low"
 # allowlist 取代 write 的 denylist：只載入這些工具的 schema，啟動 context 約少三成；不含 Agent / Workflow，仍不能派工。
 tools = ["Read", "Write", "Edit", "MultiEdit", "Bash", "Grep", "Glob"]
-# pin：fast tier 的規則選 sonnet；applier 改為快速執行器，Miyago 決定在 Claude 用 haiku（2026-10-15）。
-model = "haiku"
+# pin：fast tier 的規則選 sonnet；2026-12-23 量測日常小改三個模型都 12/12、秒數相近，較難的 3 題 Haiku 0/9、Sonnet 4/9、Opus 7/9（題數少，Opus 對 Sonnet 只算傾向），Miyago 決定改用 opus。
+model = "opus"
 
 [roles.executor]
 effort = "medium"

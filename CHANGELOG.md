@@ -5,6 +5,12 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 的 `applier` 從 haiku 改用 opus，effort 維持 low；職責與呼叫次數上限不變，
+  其他 host 不變。依據是 2026-12-23 的量測（`--agent shoal:applier`，皆 low，每題
+  3 次）：4 題日常小改三個模型都 12/12，平均秒數 Haiku 5.5 14.8、Sonnet 5.6 15.7、
+  Opus 5.6 14.9；3 題較難的題 Haiku 0/9（7 次未改檔回報阻塞）、Sonnet 4/9、Opus 7/9，
+  平均 19.1、30.9、29.8 秒。限制：難題只有 3 題且偏大，Opus 對 Sonnet 只算傾向；
+  另有一題因隱藏測試要求題目沒寫的條件而排除。claude 升 3.15.7-beta。
 - Codex 的 Astra main-session mode 移除 tool call 與 wall time 的建議上限，避免
   提早收手；session-scoped、驗收證據足夠即停、核准與安全關卡不變。codex 升
   3.13.8-beta。
