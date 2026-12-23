@@ -38,7 +38,7 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
 
 | Role | 原名 | Model | Effort（預設） | 權限 | 用途 |
 |---|---|---|---|---|---|
-| `scout` | — | haiku | low | 唯讀 | 不需判斷的查找 |
+| `scout` | — | sonnet | low | 唯讀 | 不需判斷的查找 |
 | `applier` | `mech-executor` | opus | low | 可寫 | 照完整規格套用，不做決定 |
 | `executor` | — | opus | medium | 可寫 | 需要判斷的實作 |
 | `plan-critic` | `plan-verifier` | opus | high | 唯讀 | Plan 的補漏與把關 |
@@ -183,6 +183,7 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
   2026-12-22 起 `executor` 改為 opus / medium，`verifier`、`security-executor` 改為
   opus / high（能力優先）。
   2026-12-23 起 `applier` 改為 opus / low（依同日量測，見 CHANGELOG）。
+  2026-12-23 起 `scout` 改為 sonnet / low，取代 D1 的 haiku pin（依同日量測，見 CHANGELOG）。
 - **D14**：`Explore` 從 `named_roles` 與路由條款移除，只保留覆寫檔。
 
 - **D15**：修 bug 不另設 role，用 T1 的標籤表示用途。原因：model 與權限和
@@ -232,8 +233,8 @@ live gate 每個 slice 最多 10 次 headless 執行。S8 會改 dotfile 的同�
 - 條款改寫可能超過 prompt lock 的單一 surface 變動上限，需要
   `--allow-lock-update`。
 - 派工變多會增加 token 用量；live gate 要同時記錄成本。
-- Haiku 的輸入超過 10 萬 token 後價格變 5 倍（單一來源，未複核）；`scout`、
-  `watcher` 的 brief 要寫窄。它們回報的單一事實若會決定下一步，main 仍要核對。
+- Haiku 的輸入超過 10 萬 token 後價格變 5 倍（單一來源，未複核；`scout`
+  2026-12-23 起改用 sonnet）；`scout`、`watcher` 的 brief 要寫窄。它們回報的單一事實若會決定下一步，main 仍要核對。
 
 ## Open questions
 

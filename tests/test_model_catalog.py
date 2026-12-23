@@ -238,7 +238,7 @@ class CalibrationTests(unittest.TestCase):
 
     EXPECTED = {
         "claude": {
-            "scout": "haiku",  # [roles.scout].model 的 pin，不是 tier pin
+            "scout": "sonnet",  # [roles.scout].model 的 pin，不是 tier pin
             "applier": "opus",  # [roles.applier].model 的 pin
             "executor": "opus",  # [roles.executor].model 的 pin
             "plan-critic": "opus",  # [roles.plan-critic].model 的 pin
@@ -433,7 +433,7 @@ class ExplainTests(unittest.TestCase):
         self.assertRegex(ruled, r"(?m)^  \* anthropic/opus +capability=4 cost=4$")
         self.assertIn("結果：opus（resolver 選出 anthropic/opus）", ruled)
         scout = out.split("scout  tier=fast")[1].split("\n\n")[0]
-        self.assertIn("結果：haiku（手動指定 [roles.scout].model）", scout)
+        self.assertIn("結果：sonnet（手動指定 [roles.scout].model）", scout)
         security = out.split("security-reviewer  tier=strong  security=true")[1].split(
             "\n\n"
         )[0]
