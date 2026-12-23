@@ -5,6 +5,14 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 的 `scout` 從 haiku 改用 sonnet，effort 維持 low；職責不變，其他角色
+  （`Explore`、`watcher` 維持 haiku）與其他 host 不變。依據是 2026-12-23 的量測
+  （皆 low，同題對比，答案由程式比對）：`scout` 單獨啟動 22 次加真實派工 9 次，
+  Haiku 5.5 答對 28/31（錯在漏列函式、把呼叫歸錯函式），Sonnet 5.6 答對 31/31；
+  真實派工平均 11.0 對 11.4 秒。`Explore`（19 次）與 `watcher`（22 次）兩個模型都
+  全對。限制：差距只有 3 次，算傾向；brief 沒寫 repo 路徑時，Sonnet 在 `Explore`
+  的派工中有 2 次去掃家目錄，拖到近一分鐘，所以派工要寫明絕對路徑。claude 升
+  3.15.8-beta。
 - Claude 的 `applier` 從 haiku 改用 opus，effort 維持 low；職責與呼叫次數上限不變，
   其他 host 不變。依據是 2026-12-23 的量測（`--agent shoal:applier`，皆 low，每題
   3 次）：4 題日常小改三個模型都 12/12，平均秒數 Haiku 5.5 14.8、Sonnet 5.6 15.7、

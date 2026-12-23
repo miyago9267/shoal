@@ -36,7 +36,8 @@ host 中立的來源，供 `tools/render.py` 產生各 host 的輸出。
   結尾，只建議、不派工。五個 host 都綁定並安裝這兩個 role（spec D17）；其他 host 只提供 role，
   派工條款與 guard 規則仍只有 Claude 的 policy 渲染。
   `watcher` 在 Claude pin haiku；haiku 的 capability 低於 `fast` 的門檻，
-  所以和 `scout` 一樣手動指定（見 Claude binding 的註解）。
+  所以手動指定。`scout` 在 Claude 手動 pin `sonnet`（依 2026-12-23 量測），與規則
+  結果相同（見 Claude binding 的註解）。
 - `plan-critic` 有第二種模式：brief 設 `mode: gaps` 時不回 READY／REVISE，
   回還沒被問到的需求、假設、風險與替代做法（條款 `gap-mode`）。這是 core 條款，
   所有使用 core 契約的 host 都會帶；要不要用它由 policy 決定，目前只有 Claude 的

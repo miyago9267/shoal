@@ -77,8 +77,8 @@ tools = ["Agent"]
 
 [roles.scout]
 effort = "low"
-# pin：fast tier 的規則選不到 haiku（capability 1 低於門檻 2）；有範圍的偵察在 Haiku 5.5 上量不到準確度差距，所以手動指定。
-model = "haiku"
+# pin：與 fast tier 規則的結果相同，明寫以固定選擇；2026-12-23 量測（low，同題對比 31 次）Haiku 5.5 答對 28、Sonnet 5.6 答對 31，真實派工秒數相近（11.0 對 11.4）；差距只有 3 次，算傾向。
+model = "sonnet"
 
 [roles.applier]
 effort = "low"
