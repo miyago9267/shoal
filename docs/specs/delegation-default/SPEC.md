@@ -39,7 +39,7 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
 | Role | 原名 | Model | Effort（預設） | 權限 | 用途 |
 |---|---|---|---|---|---|
 | `scout` | — | haiku | low | 唯讀 | 不需判斷的查找 |
-| `applier` | `mech-executor` | sonnet | low | 可寫 | 照完整規格套用，不做決定 |
+| `applier` | `mech-executor` | opus | low | 可寫 | 照完整規格套用，不做決定 |
 | `executor` | — | opus | medium | 可寫 | 需要判斷的實作 |
 | `plan-critic` | `plan-verifier` | opus | high | 唯讀 | Plan 的補漏與把關 |
 | `verifier` | — | opus | high | 可跑不可寫 | 完成後獨立驗證 |
@@ -182,6 +182,7 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
   2026-12-22 起由 opus / high 取代（依第三方性價比圖目測值，shoal 未量過）。
   2026-12-22 起 `executor` 改為 opus / medium，`verifier`、`security-executor` 改為
   opus / high（能力優先）。
+  2026-12-23 起 `applier` 改為 opus / low（依同日量測，見 CHANGELOG）。
 - **D14**：`Explore` 從 `named_roles` 與路由條款移除，只保留覆寫檔。
 
 - **D15**：修 bug 不另設 role，用 T1 的標籤表示用途。原因：model 與權限和
