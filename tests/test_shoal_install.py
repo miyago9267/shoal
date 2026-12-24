@@ -342,6 +342,18 @@ class ChainOnlyTests(Base):
         self.assertEqual(self.add("codex", "--apply")[0], 0)
         self.assertNotIn("events", self.members()[0])
 
+    def test_chain_tools_are_stored_preserved_listed_and_optional(self) -> None:
+        self.assertEqual(self.add("codex", "--apply")[0], 0)
+        self.assertNotIn("tools", self.members()[0])
+        self.assertEqual(self.add("codex", "--chain-tools", "Edit,apply_patch", "--apply")[0], 0)
+        self.assertEqual(self.members()[0]["tools"], ["Edit", "apply_patch"])
+        _, out, _ = self.run_cli("--list")
+        self.assertIn("tools=Edit,apply_patch", out)
+        self.assertEqual(self.add("codex", "--apply")[0], 0)
+        self.assertEqual(self.members()[0]["tools"], ["Edit", "apply_patch"])
+        self.assertNotEqual(self.add("codex", "--chain-tools", ",", "--apply")[0], 0)
+        self.assertEqual(self.members()[0]["tools"], ["Edit", "apply_patch"])
+
     def test_chain_event_names_match_the_guard(self) -> None:
         self.assertEqual(tuple(shoal_install.CHAIN_EVENTS), tuple(shoal_guard.CHAIN_EVENTS))
 

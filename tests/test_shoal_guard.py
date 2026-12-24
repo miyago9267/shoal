@@ -1980,6 +1980,39 @@ class ChainCliTests(CliCase):
     def event_payload(self, name: str, **extra: Any) -> dict:
         return {"hook_event_name": name, "session_id": "sess-1", "cwd": self.work, **extra}
 
+    def test_tools_filter_only_tool_events_with_a_tool_name(self) -> None:
+        record = Path(self.home) / "seen.txt"
+        self.configure(["record", str(record)])
+        manifest = Path(self.chain_env["SHOAL_GUARD_CHAIN_FILE"])
+        doc = json.loads(manifest.read_text(encoding="utf-8"))
+        doc["chain"][0]["events"] = list(guard.CHAIN_EVENTS)
+
+        def started(host: str, name: str, **extra: Any) -> bool:
+            record.unlink(missing_ok=True)
+            self.run_guard(host, self.event_payload(name, **extra), SHOAL_GUARD_R1="off", **self.chain_env)
+            return record.exists()
+
+        shell = {"tool_name": "Bash", "tool_input": {"command": "ls"}}
+        edit = {"tool_name": "Edit", "tool_input": {"file_path": "a.md"}}
+        patch = {"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Update File: a.md\n*** End Patch"}}
+        for tools in (None, ["Edit", "apply_patch"]):
+            if tools:
+                doc["chain"][0]["tools"] = tools
+            manifest.write_text(json.dumps(doc), encoding="utf-8")
+            for name in ("PreToolUse", "PostToolUse"):
+                with self.subTest(tools=tools, event=name):
+                    self.assertEqual(started("claude", name, **shell), tools is None)
+                    self.assertEqual(started("codex", name, turn_id="t1", **shell), tools is None)
+                    self.assertTrue(started("claude", name, **edit))
+                    self.assertTrue(started("codex", name, turn_id="t1", **patch))
+            with self.subTest(tools=tools):
+                self.assertTrue(started("claude", "PreToolUse", tool_input={}))
+                self.assertTrue(started("claude", "PostToolUse", tool_input={}))
+                self.assertTrue(started("claude", "UserPromptSubmit", prompt="hi", prompt_id="p1"))
+                self.assertTrue(started("claude", "SessionEnd"))
+                self.assertTrue(started("claude", "Stop", stop_hook_active=False))
+                self.assertTrue(started("claude", "Stop", stop_hook_active=False, tool_name="Bash"))
+
     def test_context_becomes_additional_context_on_claude_events_only(self) -> None:
         self.configure(["context", "mind the style"])
         manifest = Path(self.chain_env["SHOAL_GUARD_CHAIN_FILE"])
@@ -2300,24 +2333,24 @@ class ToolCapTests(CliCase):
         self.assertIn("Dispatch applier for [fast]", json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_denies_exactly_after_the_labelled_cap(self) -> None:
-        for suffix, cap in ((":s", 20), ("", 60)):
-            agent = "ag" + str(cap)
+        for suffix, cap in ((":s", 40), ("", 60), (":m", 60), (":l", 120)):
+            agent = "ag%d" % cap + suffix[1:]
             self.dispatch("executor", "[complex%s] fix: x" % suffix)
             self.start("executor", agent)
             self.assertEqual(self.first_deny("executor", agent, cap + 1), cap + 1)
         entry = json.loads(Path(self.state, "shoal", "guard", "state", "sess-1.cap.json").read_text(encoding="utf-8"))
         self.assertEqual({k: (v["size"], v["cap"], v["n"]) for k, v in entry["agents"].items()},
-                         {"ag20": ("s", 20, 21), "ag60": ("m", 60, 61)})
+                         {"ag40s": ("s", 40, 41), "ag60": ("m", 60, 61), "ag60m": ("m", 60, 61), "ag120l": ("l", 120, 121)})
         record = [r for r in self.log_records() if r.get("rule") == "CAP"][0]
-        self.assertEqual((record["decision"], record["reason"], record["agent_id"]), ("deny", "size=s cap=20 count=21", "ag20"))
+        self.assertEqual((record["decision"], record["reason"], record["agent_id"]), ("deny", "size=s cap=40 count=41", "ag40s"))
 
     def test_deny_reason_asks_for_the_hand_back(self) -> None:
         self.dispatch("executor", "[complex:s] fix: x")
         self.start("executor", "ag1")
-        for _ in range(20):
+        for _ in range(40):
             self.call("executor", "ag1")
         reason = json.loads(self.call("executor", "ag1"))["hookSpecificOutput"]["permissionDecisionReason"]
-        for word in ("budget", "20", "hand-back", "remains", "split"):
+        for word in ("budget", "40", "hand-back", "remains", "split"):
             self.assertIn(word, reason)
         zh = json.loads(self.call("executor", "ag1", SHOAL_GUARD_LANG="zh-TW"))["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("hand-back", zh)
@@ -2330,7 +2363,18 @@ class ToolCapTests(CliCase):
         self.start("executor", "ex1")
         self.start("executor", "ex2")
         agents = json.loads(Path(self.state, "shoal", "guard", "state", "sess-1.cap.json").read_text(encoding="utf-8"))["agents"]
-        self.assertEqual({k: v["cap"] for k, v in agents.items()}, {"ap1": 20, "ex1": 120, "ex2": 20})
+        self.assertEqual({k: v["cap"] for k, v in agents.items()}, {"ap1": 40, "ex1": 120, "ex2": 40})
+
+    def test_a_running_record_with_a_retired_cap_restarts_on_the_role_default(self) -> None:
+        self.dispatch("executor", "[complex:s] fix: x")
+        self.start("executor", "ag1")
+        path = Path(self.state, "shoal", "guard", "state", "sess-1.cap.json")
+        state = json.loads(path.read_text(encoding="utf-8"))
+        state["agents"]["ag1"].update(cap=20, n=20)  # written by a guard whose `:s` was 20
+        path.write_text(json.dumps(state), encoding="utf-8")
+        self.assertEqual(self.first_deny("executor", "ag1", 61), 61)
+        entry = json.loads(path.read_text(encoding="utf-8"))["agents"]["ag1"]
+        self.assertEqual((entry["size"], entry["cap"], entry["n"]), ("m", 60, 61))
 
     def test_missing_queue_falls_back_to_the_role_default(self) -> None:
         self.start("executor", "ex1")  # SubagentStart with nothing queued
@@ -2351,7 +2395,7 @@ class ToolCapTests(CliCase):
         self.assertEqual(self.first_deny("security-executor", "se2", 130), 0)
         self.dispatch("security-executor", "[rigorous:s] fix: b")
         self.start("security-executor", "se3")
-        self.assertEqual(self.first_deny("security-executor", "se3", 30), 21)
+        self.assertEqual(self.first_deny("security-executor", "se3", 50), 41)
 
     def test_off_switch_disables_the_cap(self) -> None:
         off = {"SHOAL_GUARD_TOOL_CAP": "off"}

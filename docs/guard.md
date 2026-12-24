@@ -499,6 +499,11 @@ shoal 只開一個擴充點：guard chain。外部 guard 不改 shoal 的程式�
   Codex 是 `^(Bash|apply_patch)$`）；
   沒有任何規則、任何成員需要的事件，guard 在讀完 manifest 後立刻結束，不寫 state、不啟動成員。
   OpenCode、Grok、agy 目前仍只轉發既有的事件（OpenCode 只有 PreToolUse），其餘等 shoal-guard M3 再補。
+- `tools`（選填）列出要啟動成員的工具名稱，例如 `["Edit", "Write", "apply_patch"]`，只用來過濾
+  `PreToolUse` 與 `PostToolUse`：`tool_name` 不在清單內就不啟動該成員，也不寫 log。名稱須與 host
+  送出的完全相同（區分大小寫，OpenCode 是小寫的 `edit`、`bash`）。沒設 `tools` 時不限工具；
+  其他事件與沒有 `tool_name` 的 payload 照常執行。清單外的工具不經該成員檢查，例如只列改檔工具時，
+  Bash 寫檔不會送給它。
 - 成員在 stdin 收到 host 傳給 shoal guard 的原始 payload（同一份 JSON）。OpenCode 沒有 stdin payload，
   收到的是 `tool.execute.before` 的 input 加 `args`，且只涵蓋 guard 會判斷的 edit、bash、task 呼叫。
 - 成員要擋時，在 stdout 印 `{"decision": "deny", "reason": "..."}`。

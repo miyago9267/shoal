@@ -209,7 +209,7 @@ CODEX_LANE_CONFLICT = "__codex_lane_conflict__"
 # its hand-back.  Main's Agent PreToolUse queues {role, size}; SubagentStart pops the oldest entry of the same role.
 # Any bookkeeping problem leaves the agent on its role default (m; security-executor: uncapped) and never blocks.
 CAP_HOSTS = frozenset({"claude"})
-CAP_SIZES = {"s": 20, "m": 60, "l": 120}
+CAP_SIZES = {"s": 40, "m": 60, "l": 120}
 CAP_DEFAULT_SIZE = "m"
 CAP_EXPLICIT_ONLY = frozenset({"security-executor"})  # capped only when the dispatch carried a size
 CAP_QUEUE_TTL = 600.0  # seconds a queued dispatch waits for its SubagentStart
@@ -1360,8 +1360,27 @@ def _skip_parens(text: str, start: int) -> int:
     return n
 
 
-def _read_word(text: str, start: int) -> Tuple[str, int]:
-    """One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw."""
+_UNPLAIN_RE = re.compile(r"""[`\\]|\$[('"]""")
+# The rest of a `${...}` whose quotes are certain: plain text and quoted plain text.  Anything that could open another
+# context (`$`, backtick, backslash, `#`, newline, the other quote) or hide a command or redirect does not match.
+_PLAIN_BRACES_RE = re.compile(
+    r"""(?:[^'"}$`\\#\r\n;&|<>()]|'[^'"$`\\#\r\n;&|<>()]*'|"[^'"$`\\#\r\n;&|<>()]*")*\}"""
+)
+
+
+def _plain_braces(command: str) -> bool:
+    """Every `${...}` in `command` is plain (_PLAIN_BRACES_RE) and nothing else in it can put this reader out of step
+    with the shell's quoting (command substitution, backslash, `$'`, an odd number of either quote).  Only then may a quoted `}` be skipped; every
+    other command keeps the first-`}` reading, so that no write it finds is lost."""
+    if _UNPLAIN_RE.search(command) or command.count("'") % 2 or command.count('"') % 2:
+        return False
+    return all(
+        _PLAIN_BRACES_RE.match(command, m.end()) for m in re.finditer(r"\$\{", command))
+
+
+def _read_word(text: str, start: int, plain: bool) -> Tuple[str, int]:
+    """One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw.
+    `plain` (_plain_braces of the whole text): a `}` inside quotes does not end a `${...}`."""
     buf: List[str] = []
     i, n = start, len(text)
     while i < n:
@@ -1389,7 +1408,8 @@ def _read_word(text: str, start: int) -> Tuple[str, int]:
             buf.append(text[i:j])
             i = j
         elif c == "$" and nxt == "{":
-            j = text.find("}", i + 2)
+            m = _PLAIN_BRACES_RE.match(text, i + 2) if plain else None
+            j = m.end() - 1 if m else text.find("}", i + 2)
             j = n if j < 0 else j + 1
             buf.append(text[i:j])
             i = j
@@ -1533,6 +1553,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
             and "python" not in command):
         return []
     targets: List[str] = []
+    plain = _plain_braces(command)
     n = len(command)
     i = 0
     cmd_pos, wrapped = True, False
@@ -1653,7 +1674,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 i += 1
             while i < n and command[i] in " \t":
                 i += 1
-            word, i = _read_word(command, i)
+            word, i = _read_word(command, i, plain)
             fd_only = dup and (word in ("", "-") or word.isdigit() or word.startswith("$"))
             if word and not fd_only:
                 targets.append(locate(word))
@@ -1662,7 +1683,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 i += 3
                 while i < n and command[i] in " \t":
                     i += 1
-                _, i = _read_word(command, i)
+                _, i = _read_word(command, i, plain)
             elif nxt == "<":
                 i += 2
                 strip = i < n and command[i] == "-"
@@ -1670,7 +1691,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 while i < n and command[i] in " \t":
                     i += 1
                 quoted = command[i:i + 1] in ("'", '"', "\\")
-                delim, i = _read_word(command, i)
+                delim, i = _read_word(command, i, plain)
                 heredocs.append((delim, strip, index, quoted))
             elif nxt == "(":
                 i += 1  # process substitution `<(cmd)`
@@ -1680,7 +1701,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                     i += 1
                 while i < n and command[i] in " \t":
                     i += 1
-                _, i = _read_word(command, i)
+                _, i = _read_word(command, i, plain)
         elif c == "(":
             if nxt == "(":
                 i = _skip_parens(command, i)  # `(( ... ))`
@@ -1699,7 +1720,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 i += 1
         else:
             start = i
-            word, i = _read_word(command, i)
+            word, i = _read_word(command, i, plain)
             if word in _FIND_EXEC and not cmd_pos:
                 flush()
                 wrapped = True
@@ -2987,12 +3008,14 @@ def evaluate(event: Dict[str, Any], env: Dict[str, str], home: Path) -> Dict[str
 # ---------------------------------------------------------------------------
 # Config: the `chain` array of the installed module manifest, `${XDG_DATA_HOME:-~/.local/share}/shoal/modules.json`
 # (SHOAL_GUARD_CHAIN_FILE overrides the path).  Entry: {"name": str, "command": [argv...], "hosts": [host...],
-# "order": number, "events": [event...]} (docs/specs/modular-install SPEC, issue miyago9267/shoal#3).
+# "order": number, "events": [event...], "tools": [tool name...]} (docs/specs/modular-install SPEC, issue miyago9267/shoal#3).
 #
 # Member interface:
 # - Events: a member gets an event only when its `events` lists it (default ["PreToolUse"]; known names are
 #   CHAIN_EVENTS).  The guard forwards PreToolUse, PostToolUse, UserPromptSubmit, SessionEnd and Stop where the host
 #   hook reaches it; an event no shoal rule and no member needs exits before any state write or member spawn.
+# - Tools: with the optional `tools`, a PreToolUse / PostToolUse whose tool name (the host's own, compared exactly)
+#   is not listed does not start the member.  Every other event, and a payload without a tool name, still does.
 # - Exec: argv without a shell, the raw hook payload on stdin, cwd unchanged, env inherited plus SHOAL_GUARD_HOST
 #   (the host name) and SHOAL_GUARD_EVENT (the canonical event name).
 # - Output: one JSON object.  `decision` allow|deny (no output allows); `reason` on deny; optional `context`
@@ -3022,6 +3045,7 @@ CHAIN_MAX_OUTPUT = 65536
 CHAIN_MAX_CONTEXT = 8192
 CHAIN_EVENTS = ("PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionEnd", "Stop")
 CHAIN_DEFAULT_EVENTS = ("PreToolUse",)
+CHAIN_TOOL_EVENTS = ("PreToolUse", "PostToolUse")  # events a member's `tools` filters
 CHAIN_CONTEXT_EVENTS = ("PreToolUse", "PostToolUse", "UserPromptSubmit")  # Claude's additionalContext events
 CHAIN_ONLY_KINDS = ("post_tool", "session_end")  # events only the chain looks at
 KIND_EVENT = {
@@ -3091,14 +3115,15 @@ def chain_members(host: str, env: Dict[str, str], home: Path) -> Optional[List[D
         if not isinstance(entry, dict):
             continue
         name, command, hosts, order = entry.get("name"), entry.get("command"), entry.get("hosts"), entry.get("order", 0)
-        events = entry.get("events", list(CHAIN_DEFAULT_EVENTS))
+        events, tools = entry.get("events", list(CHAIN_DEFAULT_EVENTS)), entry.get("tools")
         if not (isinstance(name, str) and name and isinstance(command, list) and command
                 and all(isinstance(a, str) and a for a in command)
                 and isinstance(hosts, list) and host in hosts
                 and isinstance(order, (int, float)) and not isinstance(order, bool)
-                and isinstance(events, list) and all(isinstance(e, str) for e in events)):
+                and isinstance(events, list) and all(isinstance(e, str) for e in events)
+                and (tools is None or isinstance(tools, list) and all(isinstance(t, str) for t in tools))):
             continue
-        members.append({"name": name, "command": command, "order": order,
+        members.append({"name": name, "command": command, "order": order, "tools": tools,
                         "events": [e for e in events if e in CHAIN_EVENTS]})
     members.sort(key=lambda m: m["order"])
     return members
@@ -3210,7 +3235,8 @@ def _apply_chain(guard: "_Guard", event: Dict[str, Any], result: Dict[str, Any])
         guard.log("chain_error", rule="chain", member="manifest")
         return result
     name = chain_event_name(event)
-    members = [m for m in members if name in m["events"]]
+    tool = event.get("tool_name") if name in CHAIN_TOOL_EVENTS else None
+    members = [m for m in members if name in m["events"] and (m["tools"] is None or not tool or tool in m["tools"])]
     if not members:
         return result
     raw = event.get("_raw_bytes")

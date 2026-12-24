@@ -5,6 +5,14 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 小型派工（`:s`）的 tool call 上限從 20 放寬到 40，`:m` 60 與 `:l` 120 不變（3.15.11-beta）。
+- guard chain 的成員可加選填的 `tools`：`PreToolUse` 與 `PostToolUse` 的工具名稱不在清單內時不啟動
+  該成員，省下 process 呼叫；沒設時行為不變，其他事件與沒有 `tool_name` 的 payload 照常執行。
+  `tools/shoal_install.py` 加 `--chain-tools`，重新登記時沿用原值；不會自動替既有成員設定。
+- 修正 guard 讀 shell 寫檔目標時的誤判：`${x:-'...'}` 的引號內含 `}` 時，後續引號會錯位，
+  例如 `x=${3:-'{}'}; NT='<a>completed</a>'` 被判成寫入 `completed`。只在整段指令的
+  `${...}` 都是單純文字與引號，且沒有 `$(`、反引號、反斜線、`$'`，引號也成對時才用新讀法，
+  其餘沿用原本判定。Python 與 OpenCode 的 TypeScript port 同步。claude 升 3.15.11-beta。
 - Claude 的 `watcher` 查本機 log 的間隔從 20 秒縮短為 2 秒，單次輪詢總長仍約 500 秒，並寫明
   Bash `timeout` 設 600000；直接查遠端 CI 的迴圈維持 20 到 30 秒以上。Claude 的 `verifier`
   刪掉與派工矩陣矛盾的「不得派工」字句，可派 `scout` 與 `watcher` 不變；其他 host 不變。
