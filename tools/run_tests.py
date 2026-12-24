@@ -12,6 +12,7 @@
 切分：以 class 為單位，耗時超過 SPLIT_SECONDS 的 class 依 tests/timings.json 拆成多個 unit。
 每個 unit 是一個獨立進程，有自己的 TMPDIR、TMP、TEMP 與 XDG_STATE_HOME，所以測試之間不共用臨時
 路徑或 state。SERIAL_PREFIXES 內的測試無法平行，並行階段結束後逐個執行。
+失敗時最後會列出失敗的 test id、完整失敗輸出的暫存檔路徑與重跑指令。
 結束碼與 unittest 一致：全過 0、有失敗或錯誤 1、沒有測試 5。
 """
 
@@ -36,6 +37,7 @@ SPLIT_SECONDS = 6.0
 UNKNOWN_SECONDS = 0.05
 UNIT_TIMEOUT = 900
 KEEP_TIMING_OVER = 0.3
+MAX_LISTED_FAILURES = 20
 # 無法平行的測試：test id 的前綴（module、module.Class 或完整 id）。
 # 這兩個斷言 subprocess 的延遲（和裸 python 比、或 1 秒內），CPU 滿載時會誤判。
 SERIAL_PREFIXES = (
@@ -106,6 +108,29 @@ def build_units(test_ids, timings):
         units.extend((load, members) for load, members in loads if members)
     units.sort(key=lambda u: -u[0])
     return units
+
+
+def selector_for(test_id):
+    """把 unittest 回報的 id 轉成可以重跑的 selector。"""
+    if test_id.startswith(("setUp", "tearDown")) and test_id.endswith(")"):
+        return test_id[test_id.index("(") + 1 : -1]  # setUpClass (test_x.Cls)
+    if test_id.startswith("unittest.loader._FailedTest."):
+        return test_id.rsplit(".", 1)[1]  # 載入失敗的 module
+    return test_id.split(" ", 1)[0]  # 去掉 subTest 的參數
+
+
+def report_failures(failed, details):
+    ids = list(dict.fromkeys(selector_for(t) for t in failed))
+    print(f"\n失敗的測試（{len(ids)} 個）：")
+    for tid in ids[:MAX_LISTED_FAILURES]:
+        print(f"  {tid}")
+    if len(ids) > MAX_LISTED_FAILURES:
+        print(f"  ……另有 {len(ids) - MAX_LISTED_FAILURES} 個")
+    fd, path = tempfile.mkstemp(prefix="shoal-test-failures-", suffix=".log")
+    with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as log:
+        log.write(details)
+    print(f"完整失敗輸出：{path}")
+    print("python3 tools/run_tests.py " + " ".join(ids))
 
 
 class TimedResult(unittest.TextTestResult):
@@ -254,11 +279,13 @@ def main(argv):
     base = Path(tempfile.mkdtemp(prefix="st-"))
     totals = {"ran": 0, "skipped": 0, "expected_failures": 0}
     problems, unexpected, durations = [], [], {}
+    failed = []
     counter = iter(range(10**9))
 
     def absorb(unit_ids, r):
         if "crash" in r:
             problems.append(("ERROR", unit_ids[0], r["crash"]))
+            failed.extend(unit_ids)
             print(f"ERROR: {r['crash'].splitlines()[0]}", flush=True)
             return
         for key in totals:
@@ -266,6 +293,8 @@ def main(argv):
         problems.extend(("FAIL", tid, tb) for tid, tb in r["failures"])
         problems.extend(("ERROR", tid, tb) for tid, tb in r["errors"])
         unexpected.extend(r["unexpected_successes"])
+        failed.extend(tid for tid, _ in r["failures"] + r["errors"])
+        failed.extend(r["unexpected_successes"])
         durations.update(r["durations"])
         bad = len(r["failures"]) + len(r["errors"])
         if args.verbose or bad:
@@ -296,12 +325,16 @@ def main(argv):
         test.run(result)
         totals["ran"] += 1
         problems.extend(("ERROR", tid.id(), tb) for tid, tb in result.errors)
+        failed.append(test.id())
 
     elapsed = time.perf_counter() - started
-    for kind, tid, tb in problems:
-        print("=" * 70 + f"\n{kind}: {tid}\n" + "-" * 70 + f"\n{tb}")
-    for tid in unexpected:
-        print(f"UNEXPECTED SUCCESS: {tid}")
+    blocks = [
+        "=" * 70 + f"\n{kind}: {tid}\n" + "-" * 70 + f"\n{tb}\n"
+        for kind, tid, tb in problems
+    ]
+    blocks.extend(f"UNEXPECTED SUCCESS: {tid}\n" for tid in unexpected)
+    details = "".join(blocks)
+    print(details, end="")
     print("-" * 70)
     print(
         f"Ran {totals['ran']} test{'s' if totals['ran'] != 1 else ''} in {elapsed:.3f}s (jobs={args.jobs})\n"
@@ -324,6 +357,7 @@ def main(argv):
         if unexpected:
             parts.append(f"unexpected successes={len(unexpected)}")
         print("FAILED (" + ", ".join(parts + extras) + ")")
+        report_failures(failed, details)
     if ok and args.write_timings and not (selectors or args.keywords):
         slow = {
             k: round(v, 1)

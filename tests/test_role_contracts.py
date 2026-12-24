@@ -24,7 +24,7 @@ HOSTS = ("claude", "codex", "agy", "grok", "opencode")
 # 新增 replace 必須同時改這裡（R5）；host 沒有 addenda 就是空。
 EXPECTED_REPLACES: dict[str, dict[str, list[str]]] = {
     # Claude 的 applier 把 no-detach 與 run_in_background 併成一句精簡版。
-    "claude": {"applier": ["no-detach", "no-spawn"], "executor": ["work-budget", "identity", "no-spawn"], "plan-critic": ["no-spawn"], "researcher": ["identity", "no-delegate"], "scout": ["no-delegate"], "security-executor": ["no-spawn"], "security-reviewer": ["no-delegate"], "verifier": ["identity", "no-spawn"], "watcher": ["no-delegate"]},
+    "claude": {"applier": ["no-detach", "no-spawn"], "executor": ["work-budget", "identity", "no-spawn"], "plan-critic": ["no-spawn"], "researcher": ["identity", "no-delegate"], "scout": ["no-delegate"], "security-executor": ["no-spawn"], "security-reviewer": ["no-delegate"], "verifier": ["identity", "read-and-run-only", "no-plan-edit-fix", "no-spawn"], "watcher": ["no-delegate"]},
     "codex": {"applier": ["route-judgment"]},
     "agy": {
         role: ["foreground-timeout"]
@@ -103,7 +103,7 @@ EXPECTED_ADDENDA: dict[str, dict[str, list[str]]] = {
         "scout": ["final-message-channel", "dispatch-matrix", "evidence-block"],
         "security-executor": ["tools-disabled", "separate-routing", "contract-contents", "timeout-param", "background-note", "do-not-start", "dispatch-matrix", "evidence-block"],
         "security-reviewer": ["tool-allowlist", "follow-codebase-evidence", "dispatch-matrix", "evidence-block"],
-        "verifier": ["default-contract", "blocked-primary-flow", "timeout-param", "background-note", "do-not-start", "checkpoint-details", "identity-dispatcher", "dispatch-matrix", "evidence-block"],
+        "verifier": ["default-contract", "blocked-primary-flow", "timeout-param", "background-note", "do-not-start", "checkpoint-details", "identity-dispatcher", "read-and-run-dispatcher", "no-plan-edit-fix-dispatcher", "dispatch-matrix", "evidence-block"],
         "watcher": ["tools-disabled", "long-command-background-claude", "final-message-channel", "dispatch-matrix", "evidence-block"]
     },
     "opencode": {

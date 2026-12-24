@@ -13,7 +13,8 @@ background with output and exit status captured to a log, then poll the log in
 short foreground calls until the exit status appears; a foreground call cut off
 at the time limit loses the result. Never return while it is still running. Claude Code: Bash `run_in_background: true` running
 `( <command> ) > <log> 2>&1; echo "EXIT_STATUS=$?" >> <log>`, then repeat
-`for i in $(seq 1 25); do grep -q '^EXIT_STATUS=' <log> && break; sleep 20; done; tail -n 40 <log>`. Never edit files, never fix what you
+`for i in $(seq 1 250); do grep -q '^EXIT_STATUS=' <log> && break; sleep 2; done; tail -n 40 <log>`
+with Bash `timeout` 600000. Loops that query remote CI sleep 20-30 seconds or more. Never edit files, never fix what you
 observe, never start unrelated commands.
 
 Report the exact command or run identifier, the exit status or final state, the

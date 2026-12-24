@@ -5,6 +5,12 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 的 `watcher` 查本機 log 的間隔從 20 秒縮短為 2 秒，單次輪詢總長仍約 500 秒，並寫明
+  Bash `timeout` 設 600000；直接查遠端 CI 的迴圈維持 20 到 30 秒以上。Claude 的 `verifier`
+  刪掉與派工矩陣矛盾的「不得派工」字句，可派 `scout` 與 `watcher` 不變；其他 host 不變。
+  claude 升 3.15.10-beta。
+- `tools/run_tests.py` 失敗時在摘要後列出失敗的 test id（最多 20 個，其餘註明數量）、把
+  完整失敗輸出寫進暫存檔並印出路徑，最後一行是可直接複製的重跑指令；結束碼不變。
 - Claude 的派工政策改為速度與品質優先，取代承襲自上游的省額度措辭；其他 host 不變。
   唯讀審查、研究、Plan 意見、讀檔摘要分別交 `verifier`、`researcher`、`plan-critic`、
   `scout`；`neon` 只作跨模型第二意見，`codex` 改為選用路由（取代 codex-agy-routing R5
