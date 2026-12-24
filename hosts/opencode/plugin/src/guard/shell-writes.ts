@@ -221,6 +221,26 @@ function skipParens(text: string, start: number): number {
   return n;
 }
 
+/**
+ * `text[start]` follows `${`: index just after the first `}` outside quotes.  When a quote or the brace never
+ * closes, just after the first `}` of any kind, so that later text is still read (text.length when none).
+ */
+function skipBraces(text: string, start: number): number {
+  const n = text.length;
+  for (let i = start; i < n; i += 1) {
+    const c = text[i];
+    if (c === "}") return i + 1;
+    if (c === "\\") i += 1;
+    else if (c === "'" || c === '"') {
+      const escapes = c === '"' || text[i - 1] === "$";
+      i += 1;
+      while (i < n && text[i] !== c) i += escapes && text[i] === "\\" ? 2 : 1;
+    }
+  }
+  const j = text.indexOf("}", start);
+  return j < 0 ? n : j + 1;
+}
+
 /** One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw. */
 function readWord(text: string, start: number): [string, number] {
   const buf: string[] = [];
@@ -248,8 +268,7 @@ function readWord(text: string, start: number): [string, number] {
       buf.push(text.slice(i, j));
       i = j;
     } else if (c === "$" && next === "{") {
-      const j = text.indexOf("}", i + 2);
-      const end = j < 0 ? n : j + 1;
+      const end = skipBraces(text, i + 2);
       buf.push(text.slice(i, end));
       i = end;
     } else if (c === "$" && next === "'") {

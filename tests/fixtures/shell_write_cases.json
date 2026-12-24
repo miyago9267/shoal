@@ -191,6 +191,15 @@
     {"command": "python3 - <<'EOF'\np='notes.md'\ns=open(p).read()\ns=s.replace('a','b')\nopen(p,'w').write(s)\nEOF", "targets": ["notes.md"]},
     {"command": "python3 - <<'EOF'\nimport pathlib; p=pathlib.Path('SPEC.md'); p.write_text(p.read_text().replace('def class \u4e2d','b'))\nEOF", "targets": ["SPEC.md"]},
     {"command": "python3 - <<'EOF'\nfrom pathlib import Path\nimport re, sys\np = Path('SPEC.md')\np.write_text(\n    p.read_text().replace('a', 'b')\n)\nif \"\u4e2d\" in 'x':\n    print(p)\nEOF", "targets": ["SPEC.md"]},
-    {"command": "python3 -c 'p=\"a.md\"; open(p,\"w\").write(\"$x\")'", "targets": ["a.md"]}
+    {"command": "python3 -c 'p=\"a.md\"; open(p,\"w\").write(\"$x\")'", "targets": ["a.md"]},
+    {"command": "x=${3:-'{}'}; NT='<a>completed</a>'", "targets": []},
+    {"command": "x=${3:-\"{}\"}; NT=\"<a>completed</a>\"", "targets": []},
+    {"command": "x=${3:-$'{\\'}'}; NT='<a>completed</a>'", "targets": []},
+    {"command": "x=${3:-'{}'}; NT='<a>completed</a>'; echo hi > src/app.py", "targets": ["src/app.py"]},
+    {"command": "x=${3:-'{}'} && echo '<a>' | tee hooks/guard.py", "targets": ["hooks/guard.py"]},
+    {"command": "echo ${x:-'a > b'} > src/app.py", "targets": ["src/app.py"]},
+    {"command": "x=${3:-'{}; echo hi > src/app.py", "targets": ["src/app.py"]},
+    {"command": "x=${3:-\"{}; echo hi > src/app.py", "targets": ["src/app.py"]},
+    {"command": "x=${3:-'{}; echo \"$x\" > \"$OUT", "targets": ["$OUT"]}
   ]
 }

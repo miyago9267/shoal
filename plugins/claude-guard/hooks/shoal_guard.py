@@ -1360,6 +1360,26 @@ def _skip_parens(text: str, start: int) -> int:
     return n
 
 
+def _skip_braces(text: str, start: int) -> int:
+    """`text[start]` follows `${`: index just after the first `}` outside quotes.  When a quote or the brace
+    never closes, just after the first `}` of any kind, so that later text is still read (len(text) when none)."""
+    i, n = start, len(text)
+    while i < n:
+        c = text[i]
+        if c == "}":
+            return i + 1
+        if c == "\\":
+            i += 1
+        elif c in "'\"":
+            escapes = c == '"' or text[i - 1] == "$"
+            i += 1
+            while i < n and text[i] != c:
+                i += 2 if escapes and text[i] == "\\" else 1
+        i += 1
+    j = text.find("}", start)
+    return n if j < 0 else j + 1
+
+
 def _read_word(text: str, start: int) -> Tuple[str, int]:
     """One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw."""
     buf: List[str] = []
@@ -1389,8 +1409,7 @@ def _read_word(text: str, start: int) -> Tuple[str, int]:
             buf.append(text[i:j])
             i = j
         elif c == "$" and nxt == "{":
-            j = text.find("}", i + 2)
-            j = n if j < 0 else j + 1
+            j = _skip_braces(text, i + 2)
             buf.append(text[i:j])
             i = j
         elif c == "$" and nxt == "'":

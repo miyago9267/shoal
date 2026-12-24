@@ -5,6 +5,9 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- 修正 guard 讀 shell 寫檔目標時的誤判：`${x:-'...'}` 的引號內含 `}` 時，後續引號會錯位，
+  例如 `x=${3:-'{}'}; NT='<a>completed</a>'` 被判成寫入 `completed`。引號或大括號未閉合時的
+  判定不變。Python 與 OpenCode 的 TypeScript port 同步。claude 升 3.15.11-beta。
 - Claude 的 `watcher` 查本機 log 的間隔從 20 秒縮短為 2 秒，單次輪詢總長仍約 500 秒，並寫明
   Bash `timeout` 設 600000；直接查遠端 CI 的迴圈維持 20 到 30 秒以上。Claude 的 `verifier`
   刪掉與派工矩陣矛盾的「不得派工」字句，可派 `scout` 與 `watcher` 不變；其他 host 不變。
