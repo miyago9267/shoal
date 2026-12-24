@@ -307,7 +307,8 @@ at the time limit loses the result. Never return while it is still running.
 ```text
 Claude Code: Bash `run_in_background: true` running
 `( <command> ) > <log> 2>&1; echo "EXIT_STATUS=$?" >> <log>`, then repeat
-`for i in $(seq 1 25); do grep -q '^EXIT_STATUS=' <log> && break; sleep 20; done; tail -n 40 <log>`.
+`for i in $(seq 1 250); do grep -q '^EXIT_STATUS=' <log> && break; sleep 2; done; tail -n 40 <log>`
+with Bash `timeout` 600000. Loops that query remote CI sleep 20-30 seconds or more.
 ```
 
 ### policy：`watcher-long-commands` 句尾加一句
