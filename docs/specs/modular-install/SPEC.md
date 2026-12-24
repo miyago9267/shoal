@@ -163,6 +163,8 @@ marketplace 是否只快取子目錄需要查。GitHub release 每 host 一個 t
     deny 會擋（Stop 維持 block），其他事件的 deny 只記 log。Claude plugin 加掛改檔工具的 PostToolUse 與
     SessionEnd；Codex 註冊升為 `shoal-dispatch-guard-v2`。
     OpenCode、Grok、agy 等 shoal-guard M3。
+  - 工具：項目的 `tools`（選填）只過濾 PreToolUse 與 PostToolUse 的 `tool_name`；沒設時不限，其他事件與
+    沒有 `tool_name` 的 payload 不受影響。
   - 逾時：每個成員 5 秒；整條 chain 的總時限是 host hook 逾時（10 秒）減 2 秒，超過者略過並記
     `chain_budget`；單一成員上限降為 8 秒。
   - 環境與輸入：argv 原樣、不經 shell；stdin 為原始 payload（OpenCode 例外）；另注入

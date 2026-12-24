@@ -3,8 +3,9 @@
  * hooks/shoal_guard.py; docs/specs/modular-install S2).
  *
  * Config: the `chain` array of the installed module manifest, `${XDG_DATA_HOME:-~/.local/share}/shoal/modules.json`
- * (SHOAL_GUARD_CHAIN_FILE overrides the path).  Entry: `{name, command (argv), hosts, order, events}`; `events`
- * (default ["PreToolUse"]) picks the events the member gets.  OpenCode forwards only PreToolUse (tool.execute.before)
+ * (SHOAL_GUARD_CHAIN_FILE overrides the path).  Entry: `{name, command (argv), hosts, order, events, tools}`; `events`
+ * (default ["PreToolUse"]) picks the events the member gets, and the optional `tools` the tool names (exact match)
+ * that start it on PreToolUse / PostToolUse; other events and a call without a tool name are not filtered.  OpenCode forwards only PreToolUse (tool.execute.before)
  * today; the other events follow in a later release.  After shoal's own decision, each subscribed entry whose
  * `hosts` holds this host runs in ascending `order`: argv exec without a shell, the raw hook payload on stdin, env
  * inherited plus SHOAL_GUARD_HOST and SHOAL_GUARD_EVENT.  A member denies only by printing
@@ -31,6 +32,7 @@ const CHAIN_MIN_SLICE_MS = 100;
 const CHAIN_MAX_OUTPUT = 65536;
 const CHAIN_MAX_CONTEXT = 8192;
 export const CHAIN_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionEnd", "Stop"];
+const CHAIN_TOOL_EVENTS = ["PreToolUse", "PostToolUse"]; // events a member's `tools` filters
 const KIND_EVENT: Record<string, string> = {
   tool: "PreToolUse",
   post_shell: "PostToolUse",
@@ -41,7 +43,7 @@ const KIND_EVENT: Record<string, string> = {
 };
 const MAX_MANIFEST_BYTES = 1024 * 1024;
 
-export type ChainMember = { name: string; command: string[]; order: number; events: string[] };
+export type ChainMember = { name: string; command: string[]; order: number; events: string[]; tools: string[] | null };
 type Outcome = "allow" | "deny" | "chain_error" | "chain_timeout";
 type Called = { outcome: Outcome; reason: string; context: string | null; report: string | null };
 
@@ -84,7 +86,7 @@ export function chainMembers(host: string, env: Env, home: string): ChainMember[
   const members: ChainMember[] = [];
   for (const entry of Array.isArray(entries) ? entries : []) {
     if (typeof entry !== "object" || entry === null) continue;
-    const { name, command, hosts, order = 0, events = ["PreToolUse"] } = entry as Record<string, unknown>;
+    const { name, command, hosts, order = 0, events = ["PreToolUse"], tools = null } = entry as Record<string, unknown>;
     if (
       typeof name === "string" &&
       name !== "" &&
@@ -96,9 +98,16 @@ export function chainMembers(host: string, env: Env, home: string): ChainMember[
       typeof order === "number" &&
       Number.isFinite(order) &&
       Array.isArray(events) &&
-      events.every((e) => typeof e === "string")
+      events.every((e) => typeof e === "string") &&
+      (tools === null || (Array.isArray(tools) && tools.every((t) => typeof t === "string")))
     ) {
-      members.push({ name, command: command as string[], order, events: (events as string[]).filter((e) => CHAIN_EVENTS.includes(e)) });
+      members.push({
+        name,
+        command: command as string[],
+        order,
+        events: (events as string[]).filter((e) => CHAIN_EVENTS.includes(e)),
+        tools: tools as string[] | null,
+      });
     }
   }
   return members.sort((a, b) => a.order - b.order); // Array.sort is stable
@@ -220,7 +229,10 @@ async function runChain(
       return result;
     }
     const name = chainEventName(event);
-    const subscribed = members.filter((m) => name !== null && m.events.includes(name));
+    const tool = name !== null && CHAIN_TOOL_EVENTS.includes(name) ? event.tool_name : null;
+    const subscribed = members.filter(
+      (m) => name !== null && m.events.includes(name) && (m.tools === null || !tool || m.tools.includes(tool)),
+    );
     if (subscribed.length === 0) return result;
     const raw = Buffer.from(rawPayload ?? JSON.stringify(event), "utf8");
     const memberEnv = { ...env, SHOAL_GUARD_HOST: host, SHOAL_GUARD_EVENT: name as string };

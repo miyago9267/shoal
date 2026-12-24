@@ -5,6 +5,9 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- guard chain 的成員可加選填的 `tools`：`PreToolUse` 與 `PostToolUse` 的工具名稱不在清單內時不啟動
+  該成員，省下 process 呼叫；沒設時行為不變，其他事件與沒有 `tool_name` 的 payload 照常執行。
+  `tools/shoal_install.py` 加 `--chain-tools`，重新登記時沿用原值；不會自動替既有成員設定。
 - 修正 guard 讀 shell 寫檔目標時的誤判：`${x:-'...'}` 的引號內含 `}` 時，後續引號會錯位，
   例如 `x=${3:-'{}'}; NT='<a>completed</a>'` 被判成寫入 `completed`。引號或大括號未閉合時的
   判定不變。Python 與 OpenCode 的 TypeScript port 同步。claude 升 3.15.11-beta。

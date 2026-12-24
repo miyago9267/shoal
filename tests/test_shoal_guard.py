@@ -1980,6 +1980,39 @@ class ChainCliTests(CliCase):
     def event_payload(self, name: str, **extra: Any) -> dict:
         return {"hook_event_name": name, "session_id": "sess-1", "cwd": self.work, **extra}
 
+    def test_tools_filter_only_tool_events_with_a_tool_name(self) -> None:
+        record = Path(self.home) / "seen.txt"
+        self.configure(["record", str(record)])
+        manifest = Path(self.chain_env["SHOAL_GUARD_CHAIN_FILE"])
+        doc = json.loads(manifest.read_text(encoding="utf-8"))
+        doc["chain"][0]["events"] = list(guard.CHAIN_EVENTS)
+
+        def started(host: str, name: str, **extra: Any) -> bool:
+            record.unlink(missing_ok=True)
+            self.run_guard(host, self.event_payload(name, **extra), SHOAL_GUARD_R1="off", **self.chain_env)
+            return record.exists()
+
+        shell = {"tool_name": "Bash", "tool_input": {"command": "ls"}}
+        edit = {"tool_name": "Edit", "tool_input": {"file_path": "a.md"}}
+        patch = {"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Update File: a.md\n*** End Patch"}}
+        for tools in (None, ["Edit", "apply_patch"]):
+            if tools:
+                doc["chain"][0]["tools"] = tools
+            manifest.write_text(json.dumps(doc), encoding="utf-8")
+            for name in ("PreToolUse", "PostToolUse"):
+                with self.subTest(tools=tools, event=name):
+                    self.assertEqual(started("claude", name, **shell), tools is None)
+                    self.assertEqual(started("codex", name, turn_id="t1", **shell), tools is None)
+                    self.assertTrue(started("claude", name, **edit))
+                    self.assertTrue(started("codex", name, turn_id="t1", **patch))
+            with self.subTest(tools=tools):
+                self.assertTrue(started("claude", "PreToolUse", tool_input={}))
+                self.assertTrue(started("claude", "PostToolUse", tool_input={}))
+                self.assertTrue(started("claude", "UserPromptSubmit", prompt="hi", prompt_id="p1"))
+                self.assertTrue(started("claude", "SessionEnd"))
+                self.assertTrue(started("claude", "Stop", stop_hook_active=False))
+                self.assertTrue(started("claude", "Stop", stop_hook_active=False, tool_name="Bash"))
+
     def test_context_becomes_additional_context_on_claude_events_only(self) -> None:
         self.configure(["context", "mind the style"])
         manifest = Path(self.chain_env["SHOAL_GUARD_CHAIN_FILE"])

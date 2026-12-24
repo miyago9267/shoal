@@ -73,7 +73,7 @@ shoal 仍會註冊同一個 guard hook（同一支 `shoal_guard.py`），讓 cha
 
 ```bash
 python3 tools/shoal_install.py --chain-add my-guard \
-  --chain-command '["/usr/local/bin/my-guard","check"]' --chain-hosts claude,codex [--chain-events PostToolUse,SessionEnd] [--chain-order 10] [--apply]
+  --chain-command '["/usr/local/bin/my-guard","check"]' --chain-hosts claude,codex [--chain-events PostToolUse,SessionEnd] [--chain-tools Edit,Write,apply_patch] [--chain-order 10] [--apply]
 python3 tools/shoal_install.py --chain-remove my-guard [--apply]
 python3 tools/shoal_install.py --list          # 底部列出 chain
 ```
@@ -84,6 +84,9 @@ python3 tools/shoal_install.py --list          # 底部列出 chain
 `--chain-events` 是逗號分隔的事件（`PreToolUse`、`PostToolUse`、`UserPromptSubmit`、`SessionEnd`、
 `Stop`），不認得的名字會中止；省略時不寫 `events`（等於只收 `PreToolUse`），同名再登記而且沒給
 `--chain-events` 時沿用原本的 `events`。`--list` 會顯示每個成員的 `events`。
+`--chain-tools` 是逗號分隔的工具名稱，讓成員只在這些工具的 `PreToolUse`、`PostToolUse` 啟動；省略時
+不寫 `tools`（不限工具），同名再登記而且沒給時沿用原本的 `tools`。要取消限制，先 `--chain-remove` 再登記。
+安裝器不會替既有成員加上 `tools`，`--list` 會顯示已設定的值。
 
 ### 改名：`shoal-guard` 變成 `shoal-dispatch-guard`（3.8.0）
 

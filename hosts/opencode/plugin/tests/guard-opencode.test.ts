@@ -462,6 +462,20 @@ describe("OpenCode guard: chain", () => {
     expect(logLines("chain.jsonl").map((l) => l.decision)).toEqual(["chain_allow", "chain_deny"]);
   });
 
+  test("a member with `tools` starts only for the listed tools", async () => {
+    configure(["allow"], ["allow"]);
+    const file = process.env.SHOAL_GUARD_CHAIN_FILE as string;
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    doc.chain[1].tools = ["edit"];
+    writeFileSync(file, JSON.stringify(doc));
+    const guard = makeGuard(defaultSessions());
+    await prompt(guard, MAIN, "msg_001", "#direct");
+    await call(guard, "bash", MAIN, { command: "ls" });
+    expect(logLines("chain.jsonl").map((l) => l.member)).toEqual(["m0"]);
+    await call(guard, "edit", MAIN, { filePath: join(root, "a.md"), oldString: "a", newString: "b" });
+    expect(logLines("chain.jsonl").map((l) => l.member)).toEqual(["m0", "m0", "m1"]);
+  });
+
   test("a manifest record without dispatch-guard runs the chain only; with no member for the host everything is off", async () => {
     configure(["deny_if", "needle-in-args"]);
     const file = process.env.SHOAL_GUARD_CHAIN_FILE as string;

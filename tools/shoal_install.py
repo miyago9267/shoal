@@ -9,7 +9,7 @@
 
 dry-run 會呼叫底層 installer 的 dry-run 並顯示輸出；claude、codex、bun 等外部 CLI 以 shutil.which 解析，找不到時 dry-run 回報 skipped。
 agy 的 agents、skills 連到 hosts/agy/dist（symlink 失敗時改複製並在 manifest 記 agy_mode: copy）。
-  python3 tools/shoal_install.py --chain-add NAME --chain-command '["argv","..."]' --chain-hosts h1,h2 [--chain-events E1,E2] [--chain-order N] [--apply]
+  python3 tools/shoal_install.py --chain-add NAME --chain-command '["argv","..."]' --chain-hosts h1,h2 [--chain-events E1,E2] [--chain-tools T1,T2] [--chain-order N] [--apply]
   python3 tools/shoal_install.py --chain-remove NAME [--apply]
   python3 tools/shoal_install.py --doctor    檢查 cross-vendor-relay 的 vendor CLI（唯讀；見 do_doctor）
   python3 tools/shoal_install.py --update [--apply]    把本機 checkout 的 committed HEAD 同步到各 host（不 git pull；見 tools/shoal_update.py）
@@ -24,7 +24,7 @@ agy 的 agents、skills 連到 hosts/agy/dist（symlink 失敗時改複製並在
 預設不變：dispatch-guard 新裝與既有都是開；jev-router 新裝關、既有維持現狀。
 
 installed manifest：${XDG_DATA_HOME:-~/.local/share}/shoal/modules.json
-  {"<host>": {"modules": [...], "version": "<VERSION>"}, "chain": [{"name","command","hosts","order","events"?}]}
+  {"<host>": {"modules": [...], "version": "<VERSION>"}, "chain": [{"name","command","hosts","order","events"?,"tools"?}]}
 沒有 manifest 時由實際檔案推導（等於今天的行為）；第一次 --apply 才寫入。chain 成員只登記，註冊時不執行。
 stdlib only。
 """
@@ -402,6 +402,11 @@ def parse_chain_member(args: argparse.Namespace, reg: dict, env: Mapping[str, st
         if not events or bad:
             raise InstallError(f"--chain-events 不認得：{', '.join(bad) or '(空)'}；可用：{', '.join(CHAIN_EVENTS)}")
         member["events"] = events
+    if args.chain_tools is not None:
+        tools = _csv([args.chain_tools])
+        if not tools:
+            raise InstallError("--chain-tools 需要至少一個工具名稱（逗號分隔）")
+        member["tools"] = tools
     return member
 
 
@@ -441,11 +446,14 @@ def do_chain(args: argparse.Namespace, reg: dict, env: Mapping[str, str], runner
             old = next(m for m in chain if m.get("name") == member["name"])
             if "events" not in member and "events" in old:
                 member["events"] = old["events"]  # 重新登記沒帶 --chain-events：沿用原本的訂閱
+            if "tools" not in member and "tools" in old:
+                member["tools"] = old["tools"]
             chain = [member if m.get("name") == member["name"] else m for m in chain]
         else:
             chain.append(member)
         print(f"chain add: {member['name']}  hosts={','.join(member['hosts'])}  order={member['order']}  command={json.dumps(member['command'], ensure_ascii=False)}"
-              + (f"  events={','.join(member['events'])}" if "events" in member else ""))
+              + (f"  events={','.join(member['events'])}" if "events" in member else "")
+              + (f"  tools={','.join(member['tools'])}" if "tools" in member else ""))
     else:
         if args.chain_remove not in [m.get("name") for m in chain]:
             print(f"chain: {args.chain_remove} 不在 chain 內，沒有變更")
@@ -660,7 +668,8 @@ def do_list(host: Optional[str], reg: dict, env: Mapping[str, str], repo: Path =
     print("guard chain: " + ("(none)" if not chain else ""))
     for member in chain:
         print(f"  [{member['order']}] {member['name']}  hosts={','.join(member['hosts'])}  command={json.dumps(member['command'], ensure_ascii=False)}"
-              + (f"  events={','.join(member['events'])}" if isinstance(member.get("events"), list) else ""))
+              + (f"  events={','.join(member['events'])}" if isinstance(member.get("events"), list) else "")
+              + (f"  tools={','.join(member['tools'])}" if isinstance(member.get("tools"), list) else ""))
     return 0
 
 
@@ -872,6 +881,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--chain-command", metavar="JSON", help='成員的 argv，JSON 字串陣列，例如 \'["python3","/path/member.py"]\'')
     p.add_argument("--chain-hosts", metavar="HOSTS", help="成員適用的 host（逗號分隔）")
     p.add_argument("--chain-events", metavar="EVENTS", help=f"成員訂閱的事件（逗號分隔，{', '.join(CHAIN_EVENTS)}）；省略＝只有 PreToolUse，重新登記時沿用原值")
+    p.add_argument("--chain-tools", metavar="TOOLS", help="PreToolUse、PostToolUse 只在這些工具啟動成員（逗號分隔，比對 host 的工具名稱）；省略＝不限工具，重新登記時沿用原值")
     p.add_argument("--chain-order", type=_num, metavar="N", help="執行順序（升冪）；預設：同名成員沿用原值，新成員為現有最大值加 1")
     p.add_argument("--chain-remove", metavar="NAME", help="從 chain 移除成員")
     p.add_argument("--roles-only", action="store_true", help="只裝 codex 的 role 檔（policy、hook、config 都不動；host 必須是 codex）；第一次裝或 ~/.codex/AGENTS.md 是 symlink 時用")

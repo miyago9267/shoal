@@ -3006,12 +3006,14 @@ def evaluate(event: Dict[str, Any], env: Dict[str, str], home: Path) -> Dict[str
 # ---------------------------------------------------------------------------
 # Config: the `chain` array of the installed module manifest, `${XDG_DATA_HOME:-~/.local/share}/shoal/modules.json`
 # (SHOAL_GUARD_CHAIN_FILE overrides the path).  Entry: {"name": str, "command": [argv...], "hosts": [host...],
-# "order": number, "events": [event...]} (docs/specs/modular-install SPEC, issue miyago9267/shoal#3).
+# "order": number, "events": [event...], "tools": [tool name...]} (docs/specs/modular-install SPEC, issue miyago9267/shoal#3).
 #
 # Member interface:
 # - Events: a member gets an event only when its `events` lists it (default ["PreToolUse"]; known names are
 #   CHAIN_EVENTS).  The guard forwards PreToolUse, PostToolUse, UserPromptSubmit, SessionEnd and Stop where the host
 #   hook reaches it; an event no shoal rule and no member needs exits before any state write or member spawn.
+# - Tools: with the optional `tools`, a PreToolUse / PostToolUse whose tool name (the host's own, compared exactly)
+#   is not listed does not start the member.  Every other event, and a payload without a tool name, still does.
 # - Exec: argv without a shell, the raw hook payload on stdin, cwd unchanged, env inherited plus SHOAL_GUARD_HOST
 #   (the host name) and SHOAL_GUARD_EVENT (the canonical event name).
 # - Output: one JSON object.  `decision` allow|deny (no output allows); `reason` on deny; optional `context`
@@ -3041,6 +3043,7 @@ CHAIN_MAX_OUTPUT = 65536
 CHAIN_MAX_CONTEXT = 8192
 CHAIN_EVENTS = ("PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionEnd", "Stop")
 CHAIN_DEFAULT_EVENTS = ("PreToolUse",)
+CHAIN_TOOL_EVENTS = ("PreToolUse", "PostToolUse")  # events a member's `tools` filters
 CHAIN_CONTEXT_EVENTS = ("PreToolUse", "PostToolUse", "UserPromptSubmit")  # Claude's additionalContext events
 CHAIN_ONLY_KINDS = ("post_tool", "session_end")  # events only the chain looks at
 KIND_EVENT = {
@@ -3110,14 +3113,15 @@ def chain_members(host: str, env: Dict[str, str], home: Path) -> Optional[List[D
         if not isinstance(entry, dict):
             continue
         name, command, hosts, order = entry.get("name"), entry.get("command"), entry.get("hosts"), entry.get("order", 0)
-        events = entry.get("events", list(CHAIN_DEFAULT_EVENTS))
+        events, tools = entry.get("events", list(CHAIN_DEFAULT_EVENTS)), entry.get("tools")
         if not (isinstance(name, str) and name and isinstance(command, list) and command
                 and all(isinstance(a, str) and a for a in command)
                 and isinstance(hosts, list) and host in hosts
                 and isinstance(order, (int, float)) and not isinstance(order, bool)
-                and isinstance(events, list) and all(isinstance(e, str) for e in events)):
+                and isinstance(events, list) and all(isinstance(e, str) for e in events)
+                and (tools is None or isinstance(tools, list) and all(isinstance(t, str) for t in tools))):
             continue
-        members.append({"name": name, "command": command, "order": order,
+        members.append({"name": name, "command": command, "order": order, "tools": tools,
                         "events": [e for e in events if e in CHAIN_EVENTS]})
     members.sort(key=lambda m: m["order"])
     return members
@@ -3229,7 +3233,8 @@ def _apply_chain(guard: "_Guard", event: Dict[str, Any], result: Dict[str, Any])
         guard.log("chain_error", rule="chain", member="manifest")
         return result
     name = chain_event_name(event)
-    members = [m for m in members if name in m["events"]]
+    tool = event.get("tool_name") if name in CHAIN_TOOL_EVENTS else None
+    members = [m for m in members if name in m["events"] and (m["tools"] is None or not tool or tool in m["tools"])]
     if not members:
         return result
     raw = event.get("_raw_bytes")
