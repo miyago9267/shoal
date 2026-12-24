@@ -1,4 +1,4 @@
-<!-- shoal-claude v3.15.8-beta -->
+<!-- shoal-claude v3.15.9-beta -->
 <!-- markdownlint-disable-next-line MD041 -->
 ## Orchestration
 
@@ -13,7 +13,7 @@ section, do the assigned task, dispatch only the roles your own role file allows
     with `run_in_background: true`; never start a background shell yourself;
   - 10+ files to read or 1000+ lines of output -> one `scout` per independent
     surface, same message;
-  - independent parts that can run in parallel -> one role each, same message;
+  - two or more independent parts -> one role each, same message, by default;
   - a long task (10+ minutes of edits) -> `executor`.
 - A clear request to fix or finish is one outcome: continue to acceptance and
   report which check ran.

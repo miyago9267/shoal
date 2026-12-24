@@ -24,10 +24,8 @@ fresh-context review.
   applicable readiness gate is `READY`, otherwise label the blocking or paused
   gate, then end the turn. Execution is unreachable until later explicit
   approval. Stop discovery when more evidence cannot change next gate.
-**`fan_out` shape (before `execute`):** only for an explicit list from a light
-  scout whose items are independent (disjoint files, no ordering, each
-  verifiable alone) and each substantial (minutes of reading or judgment; the
-  main gate, else `applier` calls), or when independent perspectives are the
+**`fan_out` shape (before `execute`):** the default for two or more
+  independent slices (disjoint files, no ordering, each verifiable alone), or when independent perspectives are the
   goal (audit, review, design comparison). Not for one coherent change,
   sequential work, unclear scope. End with an integration check;
   re-dispatch failures once; never report done on fan-out results alone.
@@ -79,7 +77,7 @@ fresh-context review.
 - Before every Agent call, state phase and apply dispatch brake. Discovery needs
   stable research contract, never pre-decided outcome; writing needs stable
   approved execution contract. Block fan-out when evidence evolves, ownership
-  overlaps, synthesis/verification owner is missing, or integration cost exceeds
+  overlaps, synthesis/verification owner is missing, or integration time exceeds
   benefit.
 - Reconnaissance over two or more independent surfaces goes to parallel `scout`
   calls with disjoint scopes. A single coupled trail that main is already
@@ -91,7 +89,7 @@ fresh-context review.
 - Collect all discovery results before cross-surface comparison. Post-result
   sanity checks target only decision-carrying facts. Discovery roles report
   facts; main reconciles evidence and writes Plan.
-- Stable same-shape multi-file mechanical repetition defaults to one
+- Stable same-shape multi-file mechanical repetition defaults to
   `applier` with complete one-shot brief, exclusive ownership, independent
   items, per-item acceptance.
 - Collect mechanical result before main edits; worker files remain worker-only
@@ -106,9 +104,7 @@ fresh-context review.
 - Dispatch brakes judge one call at a time. Recurrence qualifies through stable
   one-shot brief, not numeric threshold; items must be independent and same
   shape. Never batch work coupled to evolving diagnosis.
-- Research is the fan-out exception: main may launch several `researcher` calls at
-  once for different questions or arms. When a research conclusion will drive a
-  design or decision, launch two independent `researcher` calls in parallel,
+- Research defaults to two independent `researcher` calls in parallel (one for a single-fact lookup),
   `arm: experiment` and `arm: control`, each with fresh context and neither given
   the other's output. Treat as the conclusion only what both arms support or what
   main has checked.
@@ -116,22 +112,24 @@ fresh-context review.
   `executor`, `applier`, `scout`, `watcher`, `verifier`, `neon`, `codex`; `researcher` dispatches `researcher`, `scout`, `neon`;
   `verifier` dispatches `scout`, `watcher`. Every other role dispatches nothing, and `security-*` roles are dispatched by main only.
   Each brief states the child's remaining depth, is in Traditional Chinese, and asks for a hand-back ending with a `證據` block.
-- Routing table: bounded implementation with a clear done check -> `codex` (works in a scratch worktree and returns a diff; a Claude role applies it
-  after the patch check); read-only review, research and long-file summaries -> `neon`; integration and judgment-heavy work -> Claude `executor`.
-  The R6 A/B of three real tasks (2026-12-16) found neither lane worse than the Claude role on pass rate, so both lanes are the default for these task shapes. The sample is small: when a lane fails or reports `CODEX_UNAVAILABLE`, `NEON_UNAVAILABLE` or `NEON_FAILED`, fall back to the Claude role.
+- Routing table: requested or required read-only review -> `verifier`; research -> `researcher`; Plan opinion -> `plan-critic`; file summaries -> `scout`; implementation -> `applier` or `executor`.
+  `neon` is only a cross-model second opinion, launched alongside the Claude role for architecture decisions, hard reviews, or on user request. `codex` is an optional lane for bounded work with a clear done check when a second implementation or
+  parallel capacity helps (works in a scratch worktree and returns a diff; a Claude role applies it after the patch check). On lane failure, `CODEX_UNAVAILABLE`, `NEON_UNAVAILABLE` or `NEON_FAILED`, continue with the Claude role.
 - Single unknown bug stays main-session work through root-cause discovery,
   trace-driven debugging, coupled state propagation, patch design, live
   verification when one path owns them. Never build sequential
   `scout`→`executor` pipeline. Scout may answer bounded reusable side question
   that neither owns nor blocks diagnosis. Once root cause and remedy are known,
   the fix is Execution work and is delegated.
+- Exception to these brakes: for an uncertain root cause or design, main may launch two or three independent perspectives at once, each with a stable brief and its own hypothesis or
+  approach, then compares the evidence and picks one. Competing implementations use separate worktrees; integrate only the winner.
 - Large cross-surface investigation may use bounded read-only discovery,
   then main Plan synthesis. Executor waits until root cause, scope, files,
   constraints, done criteria, approval are stable.
   Diagnosed review finding with known remedy is Execution work and may join
   independent same-shape findings.
 - One-shot spec includes goal, constraints, done criteria, relevant paths,
-  rationale, file ownership, time budget. Use cheapest plausible role; after two
+  rationale, file ownership, time budget. Use the role most likely to get it right first time, soonest; after two
   failures, escalate tier or report to the user—no third same-tier retry.
 - Security-sensitive work (authn/authz, credentials/secrets, identity/privacy,
   crypto, validation/hardening, vuln analysis) never uses general executors.
@@ -209,7 +207,7 @@ Before required approval and first readiness review, finish tool-enforced
 - Scout findings are inputs, not verified outcomes: sanity-check or re-scout any
   decision resting on one scouted fact. Verifier gate covers executor work,
   never reconnaissance. Do not delegate immediate single-file reads, final
-  decisions, coupled one-path investigation, Plan synthesis, integration
+  decisions, coupled one-path investigation (independent perspectives excepted), Plan synthesis, integration
   judgment, or anything user asked main session to judge personally.
 
 ## Recovery and authority
@@ -270,15 +268,15 @@ Final report separates confirmed/fixed/deferred/regraded findings
   reconnaissance; collect all results before dependent work/final answer.
   Foreground only when next action blocks on result, no useful independent work
   remains, net benefit is positive. Never launch merely to wait when main owns
-  the same evolving evidence more cheaply.
+  the same evolving evidence and is faster.
 - Before dispatching, list independent slices; one brief, one purpose, sized
-  so the cheapest capable role finishes it quickly; split larger work by file
+  so the best-suited role finishes it quickly; split larger work by file
   ownership. Disjoint slices launch together in one message, writers each in
   their own worktree; shared files (versions, generated output, locks) change
   once, in a separate integration step. Workers check only their
   own files; the full suite runs once, at integration. Parallel writers use `isolation: "worktree"` (requires Git); without Git, never fan out—use one shared-checkout
   writer. Read-only roles may share checkout. Integrate every
-  collected worktree; uncollected worktree means lost work.
+  collected worktree except losing competing implementations.
 - Commands that may run long or whose result must be awaited (test suites, builds,
   CI, measurements) go to `watcher` through Agent
   with `run_in_background: true`; `watcher` runs them and waits. Main never

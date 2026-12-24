@@ -110,7 +110,12 @@ EXPECTED_POLICY_REPLACES["claude"] = {
         "bootstrap-delegate-default", "bootstrap-effort", "bootstrap-dispatch-brake",
         "bootstrap-kind-label", "bootstrap-load-skill",
     ],
-    "orchestration": ["direct-when-small", "research-fanout"],
+    # fan-out-route 起的條款：速度與品質優先的派工措辭（3.15.9），共用條款不動。
+    "orchestration": [
+        "direct-when-small", "research-fanout", "fan-out-route", "dispatch-brake",
+        "mech-default", "single-bug-direct", "one-shot-spec", "scout-inputs",
+        "parallel-launch", "small-parallel-units", "parallel-writers",
+    ],
 }
 EXPECTED_POLICY_ADDENDA["claude"] = {
     "bootstrap": [
@@ -120,6 +125,10 @@ EXPECTED_POLICY_ADDENDA["claude"] = {
     "extensions": ["claude-fan-out-workflow"],
     "orchestration": [
         "claude-direct-when-small", "claude-research-fanout", "claude-named-role-dispatch",
+        "claude-fan-out-route", "claude-dispatch-brake", "claude-mech-default",
+        "claude-single-bug-direct", "claude-one-shot-spec", "claude-scout-inputs",
+        "claude-parallel-launch", "claude-small-parallel-units",
+        "claude-parallel-writers",
     ],
     "skill": ["claude-size-cap"],
 }
