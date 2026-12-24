@@ -84,7 +84,8 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
 - **N3（對照組）**：When 研究結論會影響設計或決策，the main session shall 平行派出
   兩個互相獨立的 `researcher`：各自全新 context、彼此看不到對方的輸出，並拿到
   不同的 prompt（實驗組做正向分析；對照組負責找反證、替代解釋與方法缺陷）。
-  main 收齊後比對分歧，只把兩邊一致或已查證的部分當結論。
+  main 收齊後比對分歧，只把兩邊一致或已查證的部分當結論。Claude host 自 3.15.9
+  （2026-12-24）起預設派雙臂，只有查單一事實時派一個。
 - **P1（預設派工）**：When 實作工作已有穩定的執行契約，the main session shall
   派給 `executor` 或 `applier`；只有在寫 brief 的成本高於直接改的成本時才自己改。
 - **P2（平行偵察）**：When 偵察涉及兩個以上互不相干的範圍，the main session shall
@@ -94,6 +95,7 @@ Miyago 2026-10-10 對照上游 v1.5.0 後提出五項需求：
   前景執行到結束。main 不自己開背景 shell（Miyago 2026-10-10）。現有條款
   `long-running-main`（長指令歸 main、leaf 把指令交回 main 執行）改寫為此規則。
 - **P4（保留）**：單一未知 bug 的診斷仍由 main 做；診斷完成、修法已知後才派工。
+  Claude host 自 3.15.9（2026-12-24）起，根因或設計不確定時可同時派兩到三個獨立視角。
 - **F1（回報格式）**：`watcher` 與 `researcher` 的回報 shall 以固定欄位結尾：
   `status`（ok／failed／insufficient）與 `suggested_next`（建議的下一步與適合的
   role，或「需要使用者決定」）。role 只建議，不自行派工。

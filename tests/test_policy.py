@@ -156,6 +156,24 @@ class BehaviourContractTests(unittest.TestCase):
         "Without a risk trigger, main still hands edits to a write-capable role; it edits itself only when the user's prompt has `#direct`.",
         "Direct main execution of mechanical work needs `#direct`",
         "Once root cause and remedy are known, the fix is Execution work and is delegated.",
+        "read-only review -> `verifier`; research -> `researcher`; Plan opinion -> `plan-critic`; file summaries -> `scout`",
+        "`neon` is only a cross-model second opinion",
+        "`codex` is an optional lane",
+        "the default for two or more independent slices",
+        "Use the role most likely to get it right first time, soonest; after two failures, escalate tier",
+        "Research defaults to two independent `researcher` calls in parallel",
+        "main may launch two or three independent perspectives at once",
+        "integrate only the winner",
+    )
+    # 只存在於共用條款的省額度措辭與被取代的規則，不可再出現在 Claude policy
+    CLAUDE_REPLACED = (
+        "cheapest",
+        "more cheaply",
+        "each substantial",
+        "integration cost",
+        "When a research conclusion will drive",
+        "Integrate every collected worktree;",
+        "both lanes are the default",
     )
 
     def test_codex_contracts(self) -> None:
@@ -170,6 +188,9 @@ class BehaviourContractTests(unittest.TestCase):
             with self.subTest(contract=sentence[:50]):
                 self.assertIn(sentence, policy)
         self.assertNotIn("main still does not edit files itself", policy)
+        for phrase in self.CLAUDE_REPLACED:
+            with self.subTest(replaced=phrase):
+                self.assertNotIn(phrase, policy)
 
     def test_claude_bootstrap_main_only_discusses_and_has_no_shoal_direct(self) -> None:
         text = flat(CLAUDE_BOOTSTRAP)

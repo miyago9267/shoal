@@ -5,6 +5,12 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 的派工政策改為速度與品質優先，取代承襲自上游的省額度措辭；其他 host 不變。
+  唯讀審查、研究、Plan 意見、讀檔摘要分別交 `verifier`、`researcher`、`plan-critic`、
+  `scout`；`neon` 只作跨模型第二意見，`codex` 改為選用路由（取代 codex-agy-routing R5
+  的預設）。選角改看能否一次做對且最快完成；兩個以上獨立切面預設同時派出，只看獨立性與
+  整合時間；根因或設計不確定時可同時派兩到三個獨立視角；`researcher` 預設派雙臂，查單一
+  事實除外。風險觸發條件、核准關卡、模型與 effort 不變。claude 升 3.15.9-beta。
 - Claude 的 `scout` 從 haiku 改用 sonnet，effort 維持 low；職責不變，其他角色
   （`Explore`、`watcher` 維持 haiku）與其他 host 不變。依據是 2026-12-23 的量測
   （皆 low，同題對比，答案由程式比對）：`scout` 單獨啟動 22 次加真實派工 9 次，
