@@ -221,28 +221,31 @@ function skipParens(text: string, start: number): number {
   return n;
 }
 
+const UNPLAIN_RE = /[`\\]|\$[('"]/;
+// The rest of a `${...}` whose quotes are certain: plain text and quoted plain text.  Anything that could open another
+// context (`$`, backtick, backslash, `#`, newline, the other quote) or hide a command or redirect does not match.
+const PLAIN_BRACES_RE =
+  /(?:[^'"}$`\\#\r\n;&|<>()]|'[^'"$`\\#\r\n;&|<>()]*'|"[^'"$`\\#\r\n;&|<>()]*")*\}/y;
+
 /**
- * `text[start]` follows `${`: index just after the first `}` outside quotes.  When a quote or the brace never
- * closes, just after the first `}` of any kind, so that later text is still read (text.length when none).
+ * Every `${...}` in `command` is plain (PLAIN_BRACES_RE) and nothing else in it can put this reader out of step with
+ * the shell's quoting (command substitution, backslash, `$'`, an odd number of either quote).  Only then may a quoted `}` be skipped; every other
+ * command keeps the first-`}` reading, so that no write it finds is lost.
  */
-function skipBraces(text: string, start: number): number {
-  const n = text.length;
-  for (let i = start; i < n; i += 1) {
-    const c = text[i];
-    if (c === "}") return i + 1;
-    if (c === "\\") i += 1;
-    else if (c === "'" || c === '"') {
-      const escapes = c === '"' || text[i - 1] === "$";
-      i += 1;
-      while (i < n && text[i] !== c) i += escapes && text[i] === "\\" ? 2 : 1;
-    }
+function plainBraces(command: string): boolean {
+  if (UNPLAIN_RE.test(command) || command.split("'").length % 2 === 0 || command.split('"').length % 2 === 0) return false;
+  for (const m of command.matchAll(/\$\{/g)) {
+    PLAIN_BRACES_RE.lastIndex = m.index + 2;
+    if (!PLAIN_BRACES_RE.test(command)) return false;
   }
-  const j = text.indexOf("}", start);
-  return j < 0 ? n : j + 1;
+  return true;
 }
 
-/** One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw. */
-function readWord(text: string, start: number): [string, number] {
+/**
+ * One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw.
+ * `plain` (plainBraces of the whole text): a `}` inside quotes does not end a `${...}`.
+ */
+function readWord(text: string, start: number, plain: boolean): [string, number] {
   const buf: string[] = [];
   let i = start;
   const n = text.length;
@@ -268,7 +271,9 @@ function readWord(text: string, start: number): [string, number] {
       buf.push(text.slice(i, j));
       i = j;
     } else if (c === "$" && next === "{") {
-      const end = skipBraces(text, i + 2);
+      PLAIN_BRACES_RE.lastIndex = i + 2;
+      const j = plain && PLAIN_BRACES_RE.test(text) ? PLAIN_BRACES_RE.lastIndex - 1 : text.indexOf("}", i + 2);
+      const end = j < 0 ? n : j + 1;
       buf.push(text.slice(i, end));
       i = end;
     } else if (c === "$" && next === "'") {
@@ -393,6 +398,7 @@ export function shellWriteTargets(command: string, main = true): string[] {
     return [];
   }
   const targets: string[] = [];
+  const plain = plainBraces(command);
   const n = command.length;
   let i = 0;
   let cmdPos = true;
@@ -512,14 +518,14 @@ export function shellWriteTargets(command: string, main = true): string[] {
       if (dup) i += 1;
       skipBlanks();
       let word: string;
-      [word, i] = readWord(command, i);
+      [word, i] = readWord(command, i, plain);
       const fdOnly = dup && (word === "" || word === "-" || /^[0-9]+$/.test(word) || word.startsWith("$"));
       if (word !== "" && !fdOnly) targets.push(locate(word));
     } else if (c === "<") {
       if (command.startsWith("<<<", i)) {
         i += 3;
         skipBlanks();
-        [, i] = readWord(command, i);
+        [, i] = readWord(command, i, plain);
       } else if (next === "<") {
         i += 2;
         const strip = i < n && command[i] === "-";
@@ -527,7 +533,7 @@ export function shellWriteTargets(command: string, main = true): string[] {
         skipBlanks();
         let delim: string;
         const quoted = i < n && "'\"\\".includes(command[i]);
-        [delim, i] = readWord(command, i);
+        [delim, i] = readWord(command, i, plain);
         heredocs.push([delim, strip, index, quoted]);
       } else if (next === "(") {
         i += 1; // process substitution `<(cmd)`
@@ -535,7 +541,7 @@ export function shellWriteTargets(command: string, main = true): string[] {
         i += 1;
         if (i < n && (command[i] === "&" || command[i] === ">")) i += 1;
         skipBlanks();
-        [, i] = readWord(command, i);
+        [, i] = readWord(command, i, plain);
       }
     } else if (c === "(") {
       if (next === "(") {
@@ -557,7 +563,7 @@ export function shellWriteTargets(command: string, main = true): string[] {
     } else {
       let word: string;
       const start = i;
-      [word, i] = readWord(command, i);
+      [word, i] = readWord(command, i, plain);
       if (FIND_EXEC.has(word) && !cmdPos) {
         flush();
         wrapped = true;

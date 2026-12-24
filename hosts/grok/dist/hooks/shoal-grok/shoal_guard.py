@@ -1360,28 +1360,27 @@ def _skip_parens(text: str, start: int) -> int:
     return n
 
 
-def _skip_braces(text: str, start: int) -> int:
-    """`text[start]` follows `${`: index just after the first `}` outside quotes.  When a quote or the brace
-    never closes, just after the first `}` of any kind, so that later text is still read (len(text) when none)."""
-    i, n = start, len(text)
-    while i < n:
-        c = text[i]
-        if c == "}":
-            return i + 1
-        if c == "\\":
-            i += 1
-        elif c in "'\"":
-            escapes = c == '"' or text[i - 1] == "$"
-            i += 1
-            while i < n and text[i] != c:
-                i += 2 if escapes and text[i] == "\\" else 1
-        i += 1
-    j = text.find("}", start)
-    return n if j < 0 else j + 1
+_UNPLAIN_RE = re.compile(r"""[`\\]|\$[('"]""")
+# The rest of a `${...}` whose quotes are certain: plain text and quoted plain text.  Anything that could open another
+# context (`$`, backtick, backslash, `#`, newline, the other quote) or hide a command or redirect does not match.
+_PLAIN_BRACES_RE = re.compile(
+    r"""(?:[^'"}$`\\#\r\n;&|<>()]|'[^'"$`\\#\r\n;&|<>()]*'|"[^'"$`\\#\r\n;&|<>()]*")*\}"""
+)
 
 
-def _read_word(text: str, start: int) -> Tuple[str, int]:
-    """One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw."""
+def _plain_braces(command: str) -> bool:
+    """Every `${...}` in `command` is plain (_PLAIN_BRACES_RE) and nothing else in it can put this reader out of step
+    with the shell's quoting (command substitution, backslash, `$'`, an odd number of either quote).  Only then may a quoted `}` be skipped; every
+    other command keeps the first-`}` reading, so that no write it finds is lost."""
+    if _UNPLAIN_RE.search(command) or command.count("'") % 2 or command.count('"') % 2:
+        return False
+    return all(
+        _PLAIN_BRACES_RE.match(command, m.end()) for m in re.finditer(r"\$\{", command))
+
+
+def _read_word(text: str, start: int, plain: bool) -> Tuple[str, int]:
+    """One shell word from `start`: quotes removed, `$(...)` / `${...}` / backticks kept raw.
+    `plain` (_plain_braces of the whole text): a `}` inside quotes does not end a `${...}`."""
     buf: List[str] = []
     i, n = start, len(text)
     while i < n:
@@ -1409,7 +1408,9 @@ def _read_word(text: str, start: int) -> Tuple[str, int]:
             buf.append(text[i:j])
             i = j
         elif c == "$" and nxt == "{":
-            j = _skip_braces(text, i + 2)
+            m = _PLAIN_BRACES_RE.match(text, i + 2) if plain else None
+            j = m.end() - 1 if m else text.find("}", i + 2)
+            j = n if j < 0 else j + 1
             buf.append(text[i:j])
             i = j
         elif c == "$" and nxt == "'":
@@ -1552,6 +1553,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
             and "python" not in command):
         return []
     targets: List[str] = []
+    plain = _plain_braces(command)
     n = len(command)
     i = 0
     cmd_pos, wrapped = True, False
@@ -1672,7 +1674,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 i += 1
             while i < n and command[i] in " \t":
                 i += 1
-            word, i = _read_word(command, i)
+            word, i = _read_word(command, i, plain)
             fd_only = dup and (word in ("", "-") or word.isdigit() or word.startswith("$"))
             if word and not fd_only:
                 targets.append(locate(word))
@@ -1681,7 +1683,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 i += 3
                 while i < n and command[i] in " \t":
                     i += 1
-                _, i = _read_word(command, i)
+                _, i = _read_word(command, i, plain)
             elif nxt == "<":
                 i += 2
                 strip = i < n and command[i] == "-"
@@ -1689,7 +1691,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 while i < n and command[i] in " \t":
                     i += 1
                 quoted = command[i:i + 1] in ("'", '"', "\\")
-                delim, i = _read_word(command, i)
+                delim, i = _read_word(command, i, plain)
                 heredocs.append((delim, strip, index, quoted))
             elif nxt == "(":
                 i += 1  # process substitution `<(cmd)`
@@ -1699,7 +1701,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                     i += 1
                 while i < n and command[i] in " \t":
                     i += 1
-                _, i = _read_word(command, i)
+                _, i = _read_word(command, i, plain)
         elif c == "(":
             if nxt == "(":
                 i = _skip_parens(command, i)  # `(( ... ))`
@@ -1718,7 +1720,7 @@ def shell_write_targets(command: str, main: bool = True) -> List[str]:
                 i += 1
         else:
             start = i
-            word, i = _read_word(command, i)
+            word, i = _read_word(command, i, plain)
             if word in _FIND_EXEC and not cmd_pos:
                 flush()
                 wrapped = True

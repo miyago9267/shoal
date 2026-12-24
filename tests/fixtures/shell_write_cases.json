@@ -194,12 +194,22 @@
     {"command": "python3 -c 'p=\"a.md\"; open(p,\"w\").write(\"$x\")'", "targets": ["a.md"]},
     {"command": "x=${3:-'{}'}; NT='<a>completed</a>'", "targets": []},
     {"command": "x=${3:-\"{}\"}; NT=\"<a>completed</a>\"", "targets": []},
-    {"command": "x=${3:-$'{\\'}'}; NT='<a>completed</a>'", "targets": []},
+    {"command": "x=${3:-$'{\\'}'}; NT='<a>completed</a>'", "targets": ["completed"]},
     {"command": "x=${3:-'{}'}; NT='<a>completed</a>'; echo hi > src/app.py", "targets": ["src/app.py"]},
     {"command": "x=${3:-'{}'} && echo '<a>' | tee hooks/guard.py", "targets": ["hooks/guard.py"]},
     {"command": "echo ${x:-'a > b'} > src/app.py", "targets": ["src/app.py"]},
     {"command": "x=${3:-'{}; echo hi > src/app.py", "targets": ["src/app.py"]},
     {"command": "x=${3:-\"{}; echo hi > src/app.py", "targets": ["src/app.py"]},
-    {"command": "x=${3:-'{}; echo \"$x\" > \"$OUT", "targets": ["$OUT"]}
+    {"command": "x=${3:-'{}; echo \"$x\" > \"$OUT", "targets": ["$OUT"]},
+    {"command": "x=${x:-\"$(echo '\"')\"}; echo hi > src/app.py; echo '}\"'", "targets": ["src/app.py"]},
+    {"command": "x=${x:-`echo a # it's`}; echo hi > src/app.py; echo '}'", "targets": ["src/app.py"]},
+    {"command": "x=${x:-\\$'C:\\'}; echo hi > src/app.py; echo '${y}'", "targets": ["src/app.py"]},
+    {"command": "x=${x:-$(cat <<E\nit's\nE\n)}; echo hi > src/app.py; echo '}'", "targets": ["src/app.py"]},
+    {"command": "x=${x:-$(echo a # it's\n)}; echo hi > src/app.py; echo '}'", "targets": ["src/app.py"]},
+    {"command": "x=${x:-${y:-\\'}}; echo hi > src/app.py; echo '}'", "targets": ["src/app.py"]},
+    {"command": "\"$(echo \"${x:-'}\")\"; echo hi > src/app.py; echo it 'a}'", "targets": ["src/app.py"]},
+    {"command": "x=${x:-'{}'}\"$(echo \"$'\"\"\"})\"; echo hi > src/app.py; ", "targets": ["src/app.py"]},
+    {"command": "x=${x:-'{}'}${x:-it's${y}${x:-'{}'}''it's}'}' > src/app.py", "targets": ["src/app.py"]},
+    {"command": "${x:-'}'}\nE\n(( '${x})) | tee src/app.py", "targets": ["src/app.py"]}
   ]
 }
