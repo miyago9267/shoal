@@ -20,7 +20,7 @@ complete contract.
    before every Agent call.
 
 An `executor` brief names its file/module bound; work larger than that is split into several executors or routed to `applier`.
-Lane size `:s` (20 tool calls), `:m` (60, default), `:l` (120): prefer several small dispatches. A capped role hands back; send the rest to a FRESH role with the hand-back, never resume it.
+Lane size `:s` (40 tool calls), `:m` (60, default), `:l` (120): prefer several small dispatches. A capped role hands back; send the rest to a FRESH role with the hand-back, never resume it.
 ## References
 
 Read only the part needed for the current decision:

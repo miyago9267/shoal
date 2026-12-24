@@ -5,6 +5,7 @@ shoal 的產品版本紀錄，從 v1.0.0 開始。Codex host 在 v1.8.1 之前�
 
 ## Unreleased
 
+- Claude 小型派工（`:s`）的 tool call 上限從 20 放寬到 40，`:m` 60 與 `:l` 120 不變（3.15.11-beta）。
 - guard chain 的成員可加選填的 `tools`：`PreToolUse` 與 `PostToolUse` 的工具名稱不在清單內時不啟動
   該成員，省下 process 呼叫；沒設時行為不變，其他事件與沒有 `tool_name` 的 payload 照常執行。
   `tools/shoal_install.py` 加 `--chain-tools`，重新登記時沿用原值；不會自動替既有成員設定。

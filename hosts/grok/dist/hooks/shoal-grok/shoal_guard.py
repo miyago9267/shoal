@@ -209,7 +209,7 @@ CODEX_LANE_CONFLICT = "__codex_lane_conflict__"
 # its hand-back.  Main's Agent PreToolUse queues {role, size}; SubagentStart pops the oldest entry of the same role.
 # Any bookkeeping problem leaves the agent on its role default (m; security-executor: uncapped) and never blocks.
 CAP_HOSTS = frozenset({"claude"})
-CAP_SIZES = {"s": 20, "m": 60, "l": 120}
+CAP_SIZES = {"s": 40, "m": 60, "l": 120}
 CAP_DEFAULT_SIZE = "m"
 CAP_EXPLICIT_ONLY = frozenset({"security-executor"})  # capped only when the dispatch carried a size
 CAP_QUEUE_TTL = 600.0  # seconds a queued dispatch waits for its SubagentStart

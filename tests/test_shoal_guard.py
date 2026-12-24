@@ -2333,24 +2333,24 @@ class ToolCapTests(CliCase):
         self.assertIn("Dispatch applier for [fast]", json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_denies_exactly_after_the_labelled_cap(self) -> None:
-        for suffix, cap in ((":s", 20), ("", 60)):
-            agent = "ag" + str(cap)
+        for suffix, cap in ((":s", 40), ("", 60), (":m", 60), (":l", 120)):
+            agent = "ag%d" % cap + suffix[1:]
             self.dispatch("executor", "[complex%s] fix: x" % suffix)
             self.start("executor", agent)
             self.assertEqual(self.first_deny("executor", agent, cap + 1), cap + 1)
         entry = json.loads(Path(self.state, "shoal", "guard", "state", "sess-1.cap.json").read_text(encoding="utf-8"))
         self.assertEqual({k: (v["size"], v["cap"], v["n"]) for k, v in entry["agents"].items()},
-                         {"ag20": ("s", 20, 21), "ag60": ("m", 60, 61)})
+                         {"ag40s": ("s", 40, 41), "ag60": ("m", 60, 61), "ag60m": ("m", 60, 61), "ag120l": ("l", 120, 121)})
         record = [r for r in self.log_records() if r.get("rule") == "CAP"][0]
-        self.assertEqual((record["decision"], record["reason"], record["agent_id"]), ("deny", "size=s cap=20 count=21", "ag20"))
+        self.assertEqual((record["decision"], record["reason"], record["agent_id"]), ("deny", "size=s cap=40 count=41", "ag40s"))
 
     def test_deny_reason_asks_for_the_hand_back(self) -> None:
         self.dispatch("executor", "[complex:s] fix: x")
         self.start("executor", "ag1")
-        for _ in range(20):
+        for _ in range(40):
             self.call("executor", "ag1")
         reason = json.loads(self.call("executor", "ag1"))["hookSpecificOutput"]["permissionDecisionReason"]
-        for word in ("budget", "20", "hand-back", "remains", "split"):
+        for word in ("budget", "40", "hand-back", "remains", "split"):
             self.assertIn(word, reason)
         zh = json.loads(self.call("executor", "ag1", SHOAL_GUARD_LANG="zh-TW"))["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("hand-back", zh)
@@ -2363,7 +2363,18 @@ class ToolCapTests(CliCase):
         self.start("executor", "ex1")
         self.start("executor", "ex2")
         agents = json.loads(Path(self.state, "shoal", "guard", "state", "sess-1.cap.json").read_text(encoding="utf-8"))["agents"]
-        self.assertEqual({k: v["cap"] for k, v in agents.items()}, {"ap1": 20, "ex1": 120, "ex2": 20})
+        self.assertEqual({k: v["cap"] for k, v in agents.items()}, {"ap1": 40, "ex1": 120, "ex2": 40})
+
+    def test_a_running_record_with_a_retired_cap_restarts_on_the_role_default(self) -> None:
+        self.dispatch("executor", "[complex:s] fix: x")
+        self.start("executor", "ag1")
+        path = Path(self.state, "shoal", "guard", "state", "sess-1.cap.json")
+        state = json.loads(path.read_text(encoding="utf-8"))
+        state["agents"]["ag1"].update(cap=20, n=20)  # written by a guard whose `:s` was 20
+        path.write_text(json.dumps(state), encoding="utf-8")
+        self.assertEqual(self.first_deny("executor", "ag1", 61), 61)
+        entry = json.loads(path.read_text(encoding="utf-8"))["agents"]["ag1"]
+        self.assertEqual((entry["size"], entry["cap"], entry["n"]), ("m", 60, 61))
 
     def test_missing_queue_falls_back_to_the_role_default(self) -> None:
         self.start("executor", "ex1")  # SubagentStart with nothing queued
@@ -2384,7 +2395,7 @@ class ToolCapTests(CliCase):
         self.assertEqual(self.first_deny("security-executor", "se2", 130), 0)
         self.dispatch("security-executor", "[rigorous:s] fix: b")
         self.start("security-executor", "se3")
-        self.assertEqual(self.first_deny("security-executor", "se3", 30), 21)
+        self.assertEqual(self.first_deny("security-executor", "se3", 50), 41)
 
     def test_off_switch_disables_the_cap(self) -> None:
         off = {"SHOAL_GUARD_TOOL_CAP": "off"}
